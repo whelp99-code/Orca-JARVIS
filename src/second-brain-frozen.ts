@@ -72,6 +72,9 @@ export function snapshotArguments(value: unknown): Readonly<Record<string, unkno
   }
 }
 
+const SB_REMEMBER_REQUEST_ID = {
+  anyOf: [{ type: "string" }, { type: "null" }], default: null, title: "Request Id",
+} as const;
 const JSON_VALUE_DEFS = { JsonValue: { anyOf: [
   { type: "boolean" }, { type: "integer" }, { type: "number" }, { type: "string" },
   { items: { $ref: "#/$defs/JsonValue" }, type: "array" },
@@ -108,7 +111,7 @@ function propertyMatches(observed: unknown, expected: unknown): boolean {
   return ("default" in observed) === ("default" in expected)
     && (!("default" in expected) || Object.is(observed.default, expected.default));
 }
-function inputSchemaMatches(observed: unknown, expected: unknown): boolean {
+function inputSchemaMatches(observed: unknown, expected: unknown, toolName: string): boolean {
   if (!isRecord(observed) || !isRecord(expected) || !titleValid(observed)
     || observed.type !== "object" || expected.type !== "object"
     || !isRecord(observed.properties) || !isRecord(expected.properties)) return false;
@@ -123,7 +126,12 @@ function inputSchemaMatches(observed: unknown, expected: unknown): boolean {
   const expectedRequired = expected.required;
   if (!Array.isArray(observedRequired) || !Array.isArray(expectedRequired)
     || observedRequired.join("\0") !== expectedRequired.join("\0")
-    || Object.keys(left).sort().join("\0") !== Object.keys(right).sort().join("\0")) return false;
+    || !Object.keys(right).every(name => Object.hasOwn(left, name))) return false;
+  const extra = Object.keys(left).filter(name => !Object.hasOwn(right, name));
+  if (extra.length > 0 && (toolName !== "sb_remember" || extra.length !== 1 || extra[0] !== "request_id"
+    || observedRequired.includes("request_id") || !propertyMatches(left["request_id"], SB_REMEMBER_REQUEST_ID))) {
+    return false;
+  }
   return Object.keys(right).every(name => propertyMatches(left[name], right[name]));
 }
 function withoutTitles(value: unknown): unknown {
@@ -207,7 +215,7 @@ export function inspectFrozenSchemas(observed: unknown, contract: unknown): Sche
         === writeInputCanonical(tool.arguments, contract.schema_version === 5 || contract.schema_version === 6 || contract.schema_version === 7)
       : value.name === "sb_submit_cancellation"
         ? cancellationInputCanonical(value.inputSchema) === cancellationInputCanonical(tool.arguments)
-        : inputSchemaMatches(value.inputSchema, tool.arguments);
+        : inputSchemaMatches(value.inputSchema, tool.arguments, value.name);
     if (!inputMatches) return mismatch();
     const expectedOutput = outputSchema(value.name, tool);
     if (producer && (!titlesValid(value.outputSchema)
