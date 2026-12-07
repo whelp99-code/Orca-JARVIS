@@ -32,7 +32,7 @@ import type { TeamProposalPlanner } from "./proposal-service.js";
 import type { DashboardReadModel } from "./read-model.js";
 import { tryHandleDashboardRead } from "./read-routes.js";
 import { tryHandleTaskExecution } from "./task-execution-routes.js";
-import { tryHandleDashboardSession, type DashboardSessionStore } from "./session.js";
+import { sessionMatchesCsrf, tryHandleDashboardSession, type DashboardSessionStore } from "./session.js";
 import { tryHandleDashboardSse } from "./sse-route.js";
 import { tryHandleWorkboardRead } from "./workboard-routes.js";
 import type { DashboardTerminalReader, TerminalLogResult } from "./terminal-reader.js";
@@ -119,6 +119,16 @@ export async function tryHandleDashboardApi(input: DashboardApiInput): Promise<b
   }
   if (tryHandleWorkboardRead({ db: input.db.db, path: input.path, response: input.response,
     requestId: input.requestId, now: input.clock(), actions: input.workboardActions })) return true;
+  if (input.path === "/api/v1/connections") {
+    if (!sessionMatchesCsrf(input.session, input.request.headers["x-jarvis-csrf"])) {
+      writeDashboardError(input.response, { status: 403,
+        code: DASHBOARD_ERROR_CODES.LOCAL_SESSION_REQUIRED, requestId: input.requestId });
+      return true;
+    }
+    writeDashboardJson(input.response, { status: 200, body: input.memoryRuntime.read.connectionHealth.snapshot(),
+      requestId: input.requestId });
+    return true;
+  }
   if (await tryHandleDashboardLogs(input)) return true;
   if (await tryHandleMemoryRead({ path: input.path, url: input.url, request: input.request,
     response: input.response, requestId: input.requestId, session: input.session,

@@ -56,6 +56,7 @@ function invalid(code: string, checkedAt: Date): SecondBrainReadOutcome {
 }
 class BoundedSecondBrainReadAdapter implements SecondBrainReadAdapter {
   readonly contract_profile: "schema3-read-only" | "schema4";
+  providerInstance: string | undefined;
   private readonly unboundGenerations = new Map<SecondBrainReadMethod, string>();
   constructor(private readonly options: SecondBrainAdapterOptions) {
     this.contract_profile = options.contract_profile ?? "schema3-read-only";
@@ -240,21 +241,39 @@ class BoundedSecondBrainReadAdapter implements SecondBrainReadAdapter {
     }
   }
 
-  private call(method: SecondBrainReadMethod, arguments_: Readonly<Record<string, unknown>>, checkedAt: Date) {
-    return callSecondBrainRead(this.options, this.contract_profile, this.unboundGenerations, method, arguments_, checkedAt);
+  private async call(method: SecondBrainReadMethod, arguments_: Readonly<Record<string, unknown>>, checkedAt: Date) {
+    const result = await callSecondBrainRead(this.options, this.contract_profile,
+      this.unboundGenerations, method, arguments_, checkedAt);
+    if (result.kind === "transport" && result.outcome.kind === "data") {
+      this.providerInstance ??= secondBrainGenerationBinding(result.outcome.value)?.provider_instance_id;
+    }
+    return result;
   }
 
+}
+
+// Keep the validated identity even for empty results and later failures in a multi-step read.
+const readProviderInstances = new WeakMap<SecondBrainReadOutcome, string>();
+
+export function secondBrainReadProviderInstance(outcome: SecondBrainReadOutcome): string | undefined {
+  return readProviderInstances.get(outcome);
 }
 
 export function createSecondBrainReadAdapter(options: SecondBrainAdapterOptions): SecondBrainReadAdapter {
   const validated = new BoundedSecondBrainReadAdapter(options);
   // Each public read owns its generation comparisons. Later or concurrent reads
   // may observe another committed generation without sharing mutable pin state.
+  async function read(run: (adapter: BoundedSecondBrainReadAdapter) => Promise<SecondBrainReadOutcome>) {
+    const adapter = new BoundedSecondBrainReadAdapter(options);
+    const outcome = await run(adapter);
+    if (adapter.providerInstance !== undefined) readProviderInstances.set(outcome, adapter.providerInstance);
+    return outcome;
+  }
   return {
     contract_profile: validated.contract_profile,
-    search: query => new BoundedSecondBrainReadAdapter(options).search(query),
-    readPage: pageId => new BoundedSecondBrainReadAdapter(options).readPage(pageId),
-    recentChanges: days => new BoundedSecondBrainReadAdapter(options).recentChanges(days),
-    openConflicts: () => new BoundedSecondBrainReadAdapter(options).openConflicts(),
+    search: query => read(adapter => adapter.search(query)),
+    readPage: pageId => read(adapter => adapter.readPage(pageId)),
+    recentChanges: days => read(adapter => adapter.recentChanges(days)),
+    openConflicts: () => read(adapter => adapter.openConflicts()),
   };
 }
