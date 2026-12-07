@@ -208,29 +208,34 @@ export class MemoryReferenceReader {
   }
 }
 
-const KOREAN_QUESTION_WORDS = /^(?:왜|무엇(?:이|을|은|인가요|입니까)?|뭐(?:가|를|는|예요|야)?|어떻게|어디(?:에|서)?|언제|어떤|어느|알려줘)$/u;
+const KOREAN_QUESTION_WORDS = /^(?:왜|무엇(?:이|을|은|인가요|입니까)?|뭐(?:가|를|는|예요|야)?|어떻게|어디(?:에|서)?|언제|누구(?:가|와)?|어떤|어느|알려줘)$/u;
 
 function normalizeConsumerSearchQuery(query: string): string {
   if (query.includes('"')) return query;
   const lexical = normalizeMemoryLexicalQuery(query);
   const withoutFrame = lexical
-    .replace(/^(?:what (?:is|are|was|were)|where (?:is|are|was|were)|when (?:is|was|did)|why (?:is|was|did)|how (?:do|does|did|can|should) (?:i|we|you)|(?:can|could) you (?:tell me about|show me)|tell me about) (?:the )?/iu, "");
+    .replace(/^(?:what (?:is|are|was|were)|where (?:is|are|was|were)|when (?:is|was|did)|why (?:is|was|did)|how (?:do|does|did|can|should) (?:i|we|you)|(?:can|could) you (?:tell me about|show me)|tell me about)\b(?: +\bthe\b)? +(?=\S)/iu, "");
 
   if (!/[?？]\s*$/u.test(query) || !/[가-힣]/u.test(withoutFrame)) return withoutFrame || lexical;
   // Require a multi-syllable stem and strip only unambiguous postpositions/endings so
-  // content words ending in particle syllables (e.g. 휴가, 고양이) are never truncated.
-  const terms = withoutFrame.replace(/(?:^| )알려 주세요$/u, "").split(" ")
-    .filter(term => !KOREAN_QUESTION_WORDS.test(term))
-    .map(term => {
+  // content words ending in particle syllables (e.g. 휴가, 고양이) are never truncated;
+  // drop question words both before and after stripping so inflected forms like 어디에서 vanish.
+  const terms = withoutFrame.replace(/(?:^| )알려 ?주세요$/u, "").split(" ")
+    .flatMap(term => {
+      if (KOREAN_QUESTION_WORDS.test(term)) return [];
       const match = /^([가-힣]{2,}?)(입니까|인가요|에서는|에서|에게|으로|은|는|을|를)$/u.exec(term);
-      if (!match) return term;
-      const [, stem = "", particle = ""] = match;
-      // Hangul syllables encode the final consonant in the last of 28 positions.
-      const coda = (stem.charCodeAt(stem.length - 1) - 0xac00) % 28;
-      if (/^[은을]$/u.test(particle) && coda === 0) return term;
-      if (/^[는를]$/u.test(particle) && coda !== 0) return term;
-      if (particle === "으로" && (coda === 0 || coda === 8)) return term;
-      return stem;
+      let stem = term;
+      if (match) {
+        const [, candidate = "", particle = ""] = match;
+        // Hangul syllables encode the final consonant in the last of 28 positions.
+        const coda = (candidate.charCodeAt(candidate.length - 1) - 0xac00) % 28;
+        const validHarmony =
+          (!/^[은을]$/u.test(particle) || coda !== 0)
+          && (!/^[는를]$/u.test(particle) || coda === 0)
+          && (particle !== "으로" || (coda !== 0 && coda !== 8));
+        if (validHarmony) stem = candidate;
+      }
+      return KOREAN_QUESTION_WORDS.test(stem) ? [] : [stem];
     });
   return terms.join(" ") || lexical;
 }
