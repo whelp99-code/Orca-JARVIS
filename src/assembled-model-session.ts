@@ -16,6 +16,7 @@ export class AssembledModelSession {
     private readonly authority: AuthorityDb,
     private readonly transport: ModelTransport,
     private readonly authorize: (at: Date) => void = () => undefined,
+    private readonly clock: () => Date = () => new Date(),
   ) {}
 
   async prepare(
@@ -24,7 +25,7 @@ export class AssembledModelSession {
     now: string,
     sessionId?: string,
   ): Promise<{ stored: StoredContext; capture: ModelTransportCapture }> {
-    this.authorize(new Date());
+    this.authorize(this.clock());
     const stored = this.authority.persistAssembledContextSnapshot(input, evidence, now, sessionId);
     const capture = this.authority.lastAssembledModelCapture();
     if (capture === undefined) throw new JarvisError("MODEL_TRANSPORT_CAPTURE_MISSING");
@@ -46,7 +47,7 @@ export class AssembledModelSession {
     if (firstClass !== "known_not_sent") {
       hooks.onKnownNegative?.();
     }
-    this.authorize(new Date());
+    this.authorize(this.clock());
     await hooks.beforeSend?.();
     hooks.beginAttempt?.();
     result = await this.transport.send(capture);

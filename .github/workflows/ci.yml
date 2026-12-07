@@ -22,6 +22,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap sqlite3
+      - name: Provision CI service account and tmpfs test storage
+        run: |
+          if ! id jarvis-svc >/dev/null 2>&1; then
+            sudo groupadd -f -g 960 jarvis-svc
+            sudo useradd --system --uid 960 --gid jarvis-svc --no-create-home --shell /usr/sbin/nologin jarvis-svc
+          fi
+          printf '%s ALL=(jarvis-svc) NOPASSWD: ALL\n' "$USER" | sudo tee /etc/sudoers.d/jarvis-svc >/dev/null
+          sudo chmod 0440 /etc/sudoers.d/jarvis-svc
+          tmpfs_root="$(mktemp -d /dev/shm/jarvis-provider-XXXXXX)"
+          chmod 0700 "$tmpfs_root"
+          echo "JARVIS_TEST_PROVIDER_STORAGE_ROOT=$tmpfs_root" >> "$GITHUB_ENV"
       - name: Install pinned uv
         run: curl -LsSf https://astral.sh/uv/0.12.3/install.sh | sh
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
