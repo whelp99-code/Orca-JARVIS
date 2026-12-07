@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -65,6 +65,28 @@ describe("a natural-language question against the provider's lexical contract", 
     const value = await provider(RECORD_TEXT);
     try {
       const reference = await value.runtime.reader.read("What should happen yesterday?", BUDGETS);
+      expect(reference.payload.records).toHaveLength(0);
+      expect(reference.payload.state).toBe("empty");
+    } finally { await value.transport.close(); }
+  }, 60_000);
+
+  it.each([
+    ["What is the incident response plan?", "Incident response plan: notify the on-call engineer."],
+    ["본사 제안서 핵심 메시지는 무엇인가요?", "본사 제안서 핵심 메시지: 운영 절차를 통합한다."],
+    ["보안통합 견적은 왜 다시 보냈어?", "보안통합 견적 다시 보냈어. 유효 기간을 갱신했다."],
+  ])("retrieves a lexical match and digests the original question (%s)", async (question, text) => {
+    const value = await provider(text);
+    try {
+      const reference = await value.runtime.reader.read(question, BUDGETS);
+      expect(reference.payload.records.map(record => record.text)).toEqual([text]);
+      expect(reference.payload.query_digest).toBe(`sha256:${createHash("sha256").update(question).digest("hex")}`);
+    } finally { await value.transport.close(); }
+  }, 60_000);
+
+  it("still returns nothing when a non-particle term in a question is missing", async () => {
+    const value = await provider("Incident response: notify the on-call engineer.");
+    try {
+      const reference = await value.runtime.reader.read("What is the incident response plan?", BUDGETS);
       expect(reference.payload.records).toHaveLength(0);
       expect(reference.payload.state).toBe("empty");
     } finally { await value.transport.close(); }
