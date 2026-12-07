@@ -100,27 +100,67 @@ if [[ -n "${ACTIVATE_PUBLISHED}" ]]; then
   receipt="${RELEASE_ROOT}/receipts/${ACTIVATE_PUBLISHED}.json"
   [[ -d "${release_path}" && ! -L "${release_path}" ]] || fail 'PACKAGE_RELEASE_ACTIVATE_ABSENT'
   [[ -f "${receipt}" && ! -L "${receipt}" ]] || fail 'PACKAGE_RELEASE_INCOMPLETE_PUBLISH'
-  python3 - "${receipt}" "${ACTIVATE_PUBLISHED}" <<'PY' || fail 'PACKAGE_RELEASE_ACTIVATE_RECEIPT_MISMATCH'
-import json, sys
+  exec 9>"${RELEASE_ROOT}/.activation.lock"
+  flock -x 9 || fail 'PACKAGE_RELEASE_ACTIVATION_FAILED'
+  set +e
+  python3 - "${RELEASE_ROOT}" "${receipt}" "${ACTIVATE_PUBLISHED}" <<'PY'
+import json, os, sys
 from pathlib import Path
-receipt_path, release_id = sys.argv[1:]
+release_root, receipt_path, release_id = sys.argv[1:]
 try:
     body = json.loads(Path(receipt_path).read_text())
 except (OSError, json.JSONDecodeError):
     sys.exit(1)
 if not isinstance(body, dict) or body.get("release") != release_id or body.get("kind") != "authority-package-release":
     sys.exit(1)
+if body.get("activated") is True or body.get("activated_at") is not None:
+    sys.exit(12)
+current_link = Path(release_root) / "current"
+if current_link.is_symlink():
+    cur_target = os.readlink(current_link)
+    if cur_target.startswith("releases/"):
+        cur_sha = cur_target[len("releases/"):]
+        cur_receipt_path = Path(release_root) / "receipts" / f"{cur_sha}.json"
+        if cur_sha != release_id and cur_receipt_path.is_file():
+            try:
+                cur_body = json.loads(cur_receipt_path.read_text())
+            except (OSError, json.JSONDecodeError):
+                cur_body = {}
+            cur_pub = cur_body.get("published_at")
+            tgt_pub = body.get("published_at")
+            if isinstance(cur_pub, str) and isinstance(tgt_pub, str) and cur_pub > tgt_pub:
+                sys.exit(12)
+provider_manifest = Path(release_root) / "provider-releases" / "current" / "release.manifest.json"
+if provider_manifest.is_file():
+    try:
+        provider_digest = json.loads(provider_manifest.read_text()).get("payload_digest")
+    except (OSError, json.JSONDecodeError):
+        provider_digest = None
+    if body.get("provider_contract_digest") != provider_digest:
+        sys.exit(13)
 PY
+  rc=$?
+  set -e
+  if [[ "${rc}" -eq 12 ]]; then
+    fail 'PACKAGE_RELEASE_ALREADY_ACTIVATED'
+  elif [[ "${rc}" -eq 13 ]]; then
+    fail 'PACKAGE_RELEASE_PROVIDER_CONTRACT_MISMATCH'
+  elif [[ "${rc}" -ne 0 ]]; then
+    fail 'PACKAGE_RELEASE_ACTIVATE_RECEIPT_MISMATCH'
+  fi
   previous="$(readlink -- "${RELEASE_ROOT}/current" 2>/dev/null || true)"
   temporary="${RELEASE_ROOT}/.current-${ACTIVATE_PUBLISHED}-$$"
   rm -f -- "${temporary}"
   ln -s "releases/${ACTIVATE_PUBLISHED}" "${temporary}"
-  mv -Tf -- "${temporary}" "${RELEASE_ROOT}/current" || fail 'PACKAGE_RELEASE_ACTIVATION_FAILED'
+  if ! mv -Tf -- "${temporary}" "${RELEASE_ROOT}/current"; then
+    rm -f -- "${temporary}"
+    fail 'PACKAGE_RELEASE_ACTIVATION_FAILED'
+  fi
   if [[ "$(readlink -- "${RELEASE_ROOT}/current")" != "releases/${ACTIVATE_PUBLISHED}" ]]; then
     fail 'PACKAGE_RELEASE_ACTIVATION_FAILED'
   fi
   if ! python3 - "${receipt}" "${ACTIVATE_PUBLISHED}" <<'PY'
-import json, sys
+import json, os, sys
 from datetime import datetime, timezone
 from pathlib import Path
 receipt_path, release_id = sys.argv[1:]
@@ -133,21 +173,27 @@ if not isinstance(body, dict) or body.get("release") != release_id or body.get("
     sys.exit(1)
 body["activated"] = True
 body["activated_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-temporary = path.with_name(path.name + ".activating")
-temporary.write_text(json.dumps(body, sort_keys=True, separators=(",", ":")) + "\n")
-temporary.chmod(0o644)
-temporary.replace(path)
+temporary = path.with_name(f"{path.name}.activating.{os.getpid()}")
+try:
+    temporary.write_text(json.dumps(body, sort_keys=True, separators=(",", ":")) + "\n")
+    temporary.chmod(0o644)
+    temporary.replace(path)
+except BaseException:
+    temporary.unlink(missing_ok=True)
+    raise
 PY
   then
     rm -f -- "${temporary}"
     if [[ -n "${previous}" ]]; then
       ln -s -- "${previous}" "${temporary}"
-      mv -Tf -- "${temporary}" "${RELEASE_ROOT}/current" || fail 'PACKAGE_RELEASE_ACTIVATION_FAILED'
+      mv -Tf -- "${temporary}" "${RELEASE_ROOT}/current" || { rm -f -- "${temporary}"; fail 'PACKAGE_RELEASE_ACTIVATION_FAILED'; }
     else
       rm -f -- "${RELEASE_ROOT}/current"
     fi
     fail 'PACKAGE_RELEASE_ACTIVATE_RECEIPT_MISMATCH'
   fi
+  flock -u 9
+  exec 9>&-
   printf '{"ok":true,"release":"%s","release_path":"%s","receipt":"%s","activated":true,"current":"%s"}\n' \
     "${ACTIVATE_PUBLISHED}" "${release_path}" "${receipt}" "releases/${ACTIVATE_PUBLISHED}"
   exit 0
@@ -294,6 +340,10 @@ mv -T -- "${stage}" "${release_path}" || fail 'PACKAGE_RELEASE_STAGE_MOVE_FAILED
 stage=""
 
 activated=0
+if [[ "${ACTIVATE}" -eq 1 ]]; then
+  exec 9>"${RELEASE_ROOT}/.activation.lock"
+  flock -x 9 || fail 'PACKAGE_RELEASE_ACTIVATION_FAILED'
+fi
 current_target="$(readlink -- "${RELEASE_ROOT}/current" 2>/dev/null || true)"
 if [[ "${ACTIVATE}" -eq 1 ]]; then
   temporary="${RELEASE_ROOT}/.current-${source_head}-$$"

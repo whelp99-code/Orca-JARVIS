@@ -340,6 +340,9 @@ and exits 1. It does not republish, run gates, or take a backup.
 `PACKAGE_RELEASE_ACTIVATE_ABSENT` means the release directory is missing.
 `PACKAGE_RELEASE_INCOMPLETE_PUBLISH` means the directory has no receipt.
 `PACKAGE_RELEASE_ACTIVATE_RECEIPT_MISMATCH` means the receipt is not that release.
+`PACKAGE_RELEASE_ALREADY_ACTIVATED` means the release was already activated (or predates `current`) — use `release rollback --to <40-hex>` so compatibility checks run instead.
+`PACKAGE_RELEASE_PROVIDER_CONTRACT_MISMATCH` means its sealed provider contract differs from the active provider release.
+Activations are serialized per release root so concurrent activation commands cannot overwrite receipts or roll back each other's switch.
 
 The release is assembled and sealed on a stage and moved in with one rename, because the manifest
 library refuses to write inside a deployed root. `--stage-parent` (default

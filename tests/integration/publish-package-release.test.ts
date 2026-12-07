@@ -387,6 +387,72 @@ describe("ops/authority/publish-package-release.sh", () => {
     expect(existsSync(join(releaseRoot, "current"))).toBe(false);
   });
 
+  it("refuses --activate-published for already activated or provider-mismatched targets", async () => {
+    const releaseRoot = scratch("publish-root-");
+    const dbPath = await gateableDatabase();
+    publishFixtureProvider(releaseRoot);
+    expect(publish([...publishArgs(releaseRoot, dbPath), "--activate"],
+      { JARVIS_PRODUCTION_ACTIVATION_APPROVAL: "approved" }).code).toBe(0);
+    const second = await fixturePackage({ head: "4".repeat(40), tree: "3".repeat(40) });
+    expect(publish(["--package", second.root, "--receipt-sha256", second.pin,
+      "--release-root", releaseRoot, "--db", dbPath, "--dashboard-url", dashboardUrl, "--activate"],
+      { JARVIS_PRODUCTION_ACTIVATION_APPROVAL: "approved" }).code).toBe(0);
+
+    const bypass = publish(
+      ["--activate-published", shared.sourceHead, "--release-root", releaseRoot],
+      { JARVIS_PRODUCTION_ACTIVATION_APPROVAL: "approved" },
+    );
+    expect({ code: bypass.code, stderr: bypass.stderr.trim() })
+      .toEqual({ code: 1, stderr: "PACKAGE_RELEASE_ALREADY_ACTIVATED" });
+    expect(readlinkSync(join(releaseRoot, "current"))).toBe(`releases/${second.sourceHead}`);
+
+    const third = await fixturePackage({ head: "2".repeat(40), tree: "1".repeat(40) });
+    expect(publish(["--package", third.root, "--receipt-sha256", third.pin,
+      "--release-root", releaseRoot, "--db", dbPath, "--dashboard-url", dashboardUrl]).code).toBe(0);
+    const receiptBefore = JSON.parse(readFileSync(join(releaseRoot, "receipts", `${third.sourceHead}.json`), "utf8"));
+    writeFileSync(join(releaseRoot, "receipts", `${third.sourceHead}.json`), JSON.stringify({
+      ...receiptBefore,
+      provider_contract_digest: "0".repeat(64),
+    }));
+    const providerMismatch = publish(
+      ["--activate-published", third.sourceHead, "--release-root", releaseRoot],
+      { JARVIS_PRODUCTION_ACTIVATION_APPROVAL: "approved" },
+    );
+    expect({ code: providerMismatch.code, stderr: providerMismatch.stderr.trim() })
+      .toEqual({ code: 1, stderr: "PACKAGE_RELEASE_PROVIDER_CONTRACT_MISMATCH" });
+    expect(readlinkSync(join(releaseRoot, "current"))).toBe(`releases/${second.sourceHead}`);
+  }, 900_000);
+
+  it("serializes concurrent --activate-published invocations without rolling back a winner", async () => {
+    const releaseRoot = scratch("publish-root-");
+    const dbPath = await gateableDatabase();
+    const published = JSON.parse(publish(publishArgs(releaseRoot, dbPath)).stdout);
+
+    const runAsync = () => new Promise<{ code: number; stdout: string; stderr: string }>((resolveRun) => {
+      const child = spawn(SCRIPT, ["--activate-published", shared.sourceHead, "--release-root", releaseRoot], {
+        env: { ...process.env, JARVIS_PRODUCTION_ACTIVATION_APPROVAL: "approved" },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk) => { stdout += String(chunk); });
+      child.stderr.on("data", (chunk) => { stderr += String(chunk); });
+      child.on("close", (code) => resolveRun({ code: code ?? 1, stdout, stderr }));
+    });
+
+    const [a, b] = await Promise.all([runAsync(), runAsync()]);
+    const winners = [a, b].filter((item) => item.code === 0);
+    const losers = [a, b].filter((item) => item.code !== 0);
+    expect(winners).toHaveLength(1);
+    expect(losers).toHaveLength(1);
+    expect({ code: losers[0]!.code, stderr: losers[0]!.stderr.trim() })
+      .toEqual({ code: 1, stderr: "PACKAGE_RELEASE_ALREADY_ACTIVATED" });
+    expect(readlinkSync(join(releaseRoot, "current"))).toBe(`releases/${shared.sourceHead}`);
+    expect(JSON.parse(readFileSync(published.receipt, "utf8")).activated).toBe(true);
+    expect(readdirSync(join(releaseRoot, "receipts")).some((name) => name.includes(".activating"))).toBe(false);
+    expect(readdirSync(releaseRoot).filter((name) => name.startsWith(".current-"))).toEqual([]);
+  }, 900_000);
+
   it("seals a manifest and compatibility file from the receipt-carried provenance", async () => {
     const releaseRoot = scratch("publish-root-");
     const dbPath = await gateableDatabase();
