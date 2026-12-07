@@ -8,6 +8,8 @@ export const CLI_HELP =
   + "forward the exact owner decision using separate processor authority; completion requires verified downstream work\n"
   + "control decide RECEIPT --db PATH [--company-freshness-config PATH]: record a signed decision; company freshness defaults to unconfigured\n"
   + "company-candidates daily-report --date YYYY-MM-DD --company-config PATH --db PATH --json: publish one metadata-only report from the pinned read client; never run automatic effects\n"
+  + "workboard import-company-map FILE --db PATH: import explicit company workboard links\n"
+  + "workboard capture-company-observation am|pm --db PATH: pin a KST workboard observation\n"
   + "workboard ingest-reply-gap FILE --db PATH: project a Mail Intelligence reply-gap snapshot into the workboard; "
   + "open rows become owner-decision tasks, rows that left the snapshot are closed. "
   + "baseUrl defaults to https://jm-omachy.alpines-goldeye.ts.net:8451 (override JARVIS_MAIL_REPLY_GAP_BASE_URL). "

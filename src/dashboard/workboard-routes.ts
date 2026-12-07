@@ -10,6 +10,8 @@ import { writeDashboardJson } from "./http.js";
 import type { AttentionItem, AttentionRow } from "../workboard/attention.js";
 import { readWorkboard, type SourceCoverageRow } from "../workboard/projection.js";
 import type { ActionDelivery, AttemptExecution, Disposition } from "../workboard/state.js";
+import { readCompanyMap, type WorkboardCompanyMap } from "../workboard/company-map.js";
+import { readCompanyDelta, type WorkboardCompanyDelta } from "../workboard/company-delta.js";
 import { assembleWorkboard } from "./workboard-cards.js";
 
 /**
@@ -76,6 +78,8 @@ export type WorkboardResponse = {
   readonly attention: readonly WorkboardCard[];
   readonly groups: readonly WorkboardGroup[];
   readonly sources: readonly WorkboardSourceCoverage[];
+  readonly company_map?: WorkboardCompanyMap;
+  readonly company_delta?: WorkboardCompanyDelta;
 };
 
 export type WorkboardReadInput = {
@@ -174,6 +178,10 @@ export function readWorkboardResponse(db: Database.Database, now: Date, actions?
       attention: assembled.attention,
       groups: assembled.groups,
       sources: sourceCoverage(projection.sources),
+      ...(companyTablesPresent(db) ? {
+        company_map: readCompanyMap(db, projection.works.map(row => row.work_id)),
+        company_delta: readCompanyDelta(db, now),
+      } : {}),
     };
   })();
 }
@@ -183,4 +191,10 @@ function tablesPresent(db: Database.Database): boolean {
   const row = db.prepare(`SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name IN (${placeholders})`)
     .get(...REQUIRED_TABLES) as { count: number };
   return row.count === REQUIRED_TABLES.length;
+}
+
+function companyTablesPresent(db: Database.Database): boolean {
+  const row = db.prepare(`SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table'
+    AND name IN ('workboard_company_map', 'workboard_company_observations')`).get() as { count: number };
+  return row.count === 2;
 }
