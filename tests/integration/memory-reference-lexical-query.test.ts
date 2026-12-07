@@ -74,12 +74,27 @@ describe("a natural-language question against the provider's lexical contract", 
     ["What is the incident response plan?", "Incident response plan: notify the on-call engineer."],
     ["본사 제안서 핵심 메시지는 무엇인가요?", "본사 제안서 핵심 메시지: 운영 절차를 통합한다."],
     ["보안통합 견적은 왜 다시 보냈어?", "보안통합 견적 다시 보냈어. 유효 기간을 갱신했다."],
+    ["휴가 계획은?", "휴가 계획: 다음 달에 확정합니다."],
   ])("retrieves a lexical match and digests the original question (%s)", async (question, text) => {
     const value = await provider(text);
     try {
       const reference = await value.runtime.reader.read(question, BUDGETS);
       expect(reference.payload.records.map(record => record.text)).toEqual([text]);
       expect(reference.payload.query_digest).toBe(`sha256:${createHash("sha256").update(question).digest("hex")}`);
+    } finally { await value.transport.close(); }
+  }, 60_000);
+
+  it.each([
+    ["휴가?", "휴대폰 교체 계획은 다음 달입니다."],
+    ["휴가 계획은?", "휴대폰 교체 계획은 다음 달입니다."],
+    ["고양이?", "고양시 행사 일정입니다."],
+    ["어린이?", "어린 시절 기억입니다."],
+  ])("preserves nouns that end in a particle syllable (%s)", async (question, unrelated) => {
+    const value = await provider(unrelated);
+    try {
+      const reference = await value.runtime.reader.read(question, BUDGETS);
+      expect(reference.payload.records).toHaveLength(0);
+      expect(reference.payload.state).toBe("empty");
     } finally { await value.transport.close(); }
   }, 60_000);
 

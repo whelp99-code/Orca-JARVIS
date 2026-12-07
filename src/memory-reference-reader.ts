@@ -217,19 +217,19 @@ function normalizeConsumerSearchQuery(query: string): string {
     .replace(/^(?:what (?:is|are|was|were)|where (?:is|are|was|were)|when (?:is|was|did)|why (?:is|was|did)|how (?:do|does|did|can|should) (?:i|we|you)|(?:can|could) you (?:tell me about|show me)|tell me about) (?:the )?/iu, "");
 
   if (!/[?？]\s*$/u.test(query) || !/[가-힣]/u.test(withoutFrame)) return withoutFrame || lexical;
-  // Strip common Korean question markers and particles only in question-shaped input.
+  // Require a multi-syllable stem and strip only unambiguous postpositions/endings so
+  // content words ending in particle syllables (e.g. 휴가, 고양이) are never truncated.
   const terms = withoutFrame.replace(/(?:^| )알려 주세요$/u, "").split(" ")
     .filter(term => !KOREAN_QUESTION_WORDS.test(term))
     .map(term => {
-      const match = /^([가-힣]+?)(입니까|인가요|에서는|에서|에게|으로|로|은|는|이|가|을|를)$/u.exec(term);
+      const match = /^([가-힣]{2,}?)(입니까|인가요|에서는|에서|에게|으로|은|는|을|를)$/u.exec(term);
       if (!match) return term;
       const [, stem = "", particle = ""] = match;
       // Hangul syllables encode the final consonant in the last of 28 positions.
       const coda = (stem.charCodeAt(stem.length - 1) - 0xac00) % 28;
-      if (/^[은이을]$/u.test(particle) && coda === 0) return term;
-      if (/^[는가를]$/u.test(particle) && coda !== 0) return term;
+      if (/^[은을]$/u.test(particle) && coda === 0) return term;
+      if (/^[는를]$/u.test(particle) && coda !== 0) return term;
       if (particle === "으로" && (coda === 0 || coda === 8)) return term;
-      if (particle === "로" && coda !== 0 && coda !== 8) return term;
       return stem;
     });
   return terms.join(" ") || lexical;
