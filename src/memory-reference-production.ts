@@ -61,6 +61,7 @@ export function createProductionMemoryReference(authority: AuthorityDb, options:
     authority,
     options.model_transport ?? new RecordingModelTransport(),
     at => { readFence?.(at); statusFence?.(at); },
+    clock,
   );
   let closing: Promise<void> | undefined;
   return {

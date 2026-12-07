@@ -87,7 +87,7 @@ describe("overview doctor cache", () => {
       const sorted = [...samples].sort((left, right) => left - right);
       const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1] ?? sorted.at(-1) ?? 0;
       expect(p95).toBeLessThan(1_000);
-      writeFileSync("/home/jm/.gajaegun/gajaeway/workspace/plans/read-check/overview-cache-dev-measure.json", JSON.stringify({
+      writeFileSync(process.env.JARVIS_OVERVIEW_CACHE_MEASURE_PATH ?? join(root, "overview-cache-dev-measure.json"), JSON.stringify({
         checked_at: new Date().toISOString(),
         base: "1ec9a51ac2721efba3cb4c896c92deb845ff668c",
         target: origin,
@@ -140,7 +140,7 @@ describe("overview doctor cache", () => {
       const sorted = [...samples].sort((left, right) => left - right);
       const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1] ?? sorted.at(-1) ?? 0;
       expect(p95).toBeLessThan(1_000);
-      writeFileSync("/home/jm/.gajaegun/gajaeway/workspace/plans/read-check/overview-cache-filled-measure.json", JSON.stringify({
+      writeFileSync(process.env.JARVIS_OVERVIEW_CACHE_FILLED_MEASURE_PATH ?? join(root, "overview-cache-filled-measure.json"), JSON.stringify({
         checked_at: new Date().toISOString(),
         base: "e6bff4bccd68203e4c39d0b5830f60d51a1d7893",
         target: origin,

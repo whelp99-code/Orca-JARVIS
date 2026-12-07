@@ -250,7 +250,8 @@ describe("provider storage selector", () => {
     } finally { rmSync(sentinel, { recursive: true, force: true }); }
   });
 
-  it("rejects a real btrfs run directory before any provider process starts", () => {
+  const homeIsBtrfs = statfsSync(homedir()).type === 0x9123683e;
+  it.skipIf(!homeIsBtrfs)("rejects a real btrfs run directory before any provider process starts", () => {
     const base = mkdtempSync(join(homedir(), "jarvis-btrfs-storage-"));
     writeFileSync(join(base, "sibling"), "keep", { mode: 0o600 });
     try {
