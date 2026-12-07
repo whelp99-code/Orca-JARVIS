@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { secondBrainReadProviderInstance } from "../second-brain-adapter.js";
 import type { SecondBrainReadOutcome } from "../second-brain-adapter-types.js";
 import { DASHBOARD_SCHEMA_VERSION } from "./contracts.js";
-import type { DashboardSessionStore } from "./session.js";
+import { DASHBOARD_ERROR_CODES, writeDashboardError, writeDashboardJson } from "./http.js";
+import { sessionMatchesCsrf, type DashboardSessionStore } from "./session.js";
 
 const OBSERVATION_TTL_MS = 60_000;
 const UNKNOWN_FACTS = {
@@ -121,4 +123,19 @@ export class ConnectionHealth {
       history.latest = { ...attempt, state: reason === undefined ? "success" : "failure", freshUntil };
     }
   }
+}
+
+export function tryHandleConnectionHealth(input: {
+  path: string; request: IncomingMessage; response: ServerResponse; requestId: string;
+  session: DashboardSessionStore; connectionHealth: ConnectionHealth;
+}): boolean {
+  if (input.path !== "/api/v1/connections") return false;
+  if (!sessionMatchesCsrf(input.session, input.request.headers["x-jarvis-csrf"])) {
+    writeDashboardError(input.response, {
+      status: 403, code: DASHBOARD_ERROR_CODES.LOCAL_SESSION_REQUIRED, requestId: input.requestId,
+    });
+    return true;
+  }
+  writeDashboardJson(input.response, { status: 200, body: input.connectionHealth.snapshot(), requestId: input.requestId });
+  return true;
 }
