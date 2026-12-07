@@ -421,6 +421,18 @@ describe("ops/authority/publish-package-release.sh", () => {
     expect({ code: providerMismatch.code, stderr: providerMismatch.stderr.trim() })
       .toEqual({ code: 1, stderr: "PACKAGE_RELEASE_PROVIDER_CONTRACT_MISMATCH" });
     expect(readlinkSync(join(releaseRoot, "current"))).toBe(`releases/${second.sourceHead}`);
+
+    writeFileSync(join(releaseRoot, "receipts", `${third.sourceHead}.json`), JSON.stringify(receiptBefore));
+    rmSync(join(releaseRoot, "provider-releases", "current"));
+    const providerMissing = publish(
+      ["--activate-published", third.sourceHead, "--release-root", releaseRoot],
+      { JARVIS_PRODUCTION_ACTIVATION_APPROVAL: "approved" },
+    );
+    expect({ code: providerMissing.code, stderr: providerMissing.stderr.trim() })
+      .toEqual({ code: 1, stderr: "PACKAGE_RELEASE_PROVIDER_CONTRACT_MISMATCH" });
+    expect(readlinkSync(join(releaseRoot, "current"))).toBe(`releases/${second.sourceHead}`);
+    expect(JSON.parse(readFileSync(join(releaseRoot, "receipts", `${third.sourceHead}.json`), "utf8")).activated)
+      .toBe(false);
   }, 900_000);
 
   it("serializes concurrent --activate-published invocations without rolling back a winner", async () => {

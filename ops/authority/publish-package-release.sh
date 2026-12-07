@@ -130,14 +130,19 @@ if current_link.is_symlink():
             tgt_pub = body.get("published_at")
             if isinstance(cur_pub, str) and isinstance(tgt_pub, str) and cur_pub > tgt_pub:
                 sys.exit(12)
+expected_provider_digest = body.get("provider_contract_digest")
 provider_manifest = Path(release_root) / "provider-releases" / "current" / "release.manifest.json"
-if provider_manifest.is_file():
+if expected_provider_digest is not None:
+    if not isinstance(expected_provider_digest, str) or not expected_provider_digest or not provider_manifest.is_file():
+        sys.exit(13)
     try:
         provider_digest = json.loads(provider_manifest.read_text()).get("payload_digest")
     except (OSError, json.JSONDecodeError):
         provider_digest = None
-    if body.get("provider_contract_digest") != provider_digest:
+    if not isinstance(provider_digest, str) or provider_digest != expected_provider_digest:
         sys.exit(13)
+elif provider_manifest.is_file():
+    sys.exit(13)
 PY
   rc=$?
   set -e
