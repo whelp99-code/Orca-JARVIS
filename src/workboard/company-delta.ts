@@ -43,8 +43,11 @@ export function captureCompanyObservation(db: Database.Database, phase: Phase, n
   }
   const from = Date.parse(start);
   return db.transaction(() => {
+    const existing = db.prepare("SELECT captured_at, works_json FROM workboard_company_observations WHERE kst_date=? AND phase=?")
+      .get(date, phase) as Snapshot | undefined;
+    // Retry comparisons evaluate clock-sensitive attention ranks at the original capture instant.
     const works: ObservedWork[] = [];
-    for (const row of readWorkboard(db, now).works) {
+    for (const row of readWorkboard(db, existing ? new Date(existing.captured_at) : now).works) {
       const received = Date.parse(row.received_at);
       if (!Number.isFinite(received) || received < from || received > now.getTime() ||
         Date.parse(row.source_at) > now.getTime() || row.warning !== null) continue;
@@ -60,8 +63,6 @@ export function captureCompanyObservation(db: Database.Database, phase: Phase, n
     }
     if (works.length === 0) throw new Error("WORKBOARD_COMPANY_OBSERVATION_UNAVAILABLE");
     const data = JSON.stringify(works);
-    const existing = db.prepare("SELECT captured_at, works_json FROM workboard_company_observations WHERE kst_date=? AND phase=?")
-      .get(date, phase) as Snapshot | undefined;
     if (existing) {
       if (existing.captured_at > at || existing.works_json !== data) throw new Error("WORKBOARD_COMPANY_OBSERVATION_CONFLICT");
     } else {

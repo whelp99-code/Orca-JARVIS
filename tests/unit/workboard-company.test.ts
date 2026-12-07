@@ -104,3 +104,17 @@ it("compares only same-KST-day captured evidence and never treats missing work o
     db.close();
   }
 });
+
+it("keeps clock-derived ranks out of capture retry comparisons", () => {
+  const { db, observe } = setup();
+  try {
+    observe("one", am, "running");
+    expect(captureCompanyObservation(db, "am", am)).toBe(1);
+    const later = new Date(am.getTime() + 10 * 60_000);
+    expect(captureCompanyObservation(db, "am", later)).toBe(1);
+    observe("two", new Date(am.getTime() + 5 * 60_000), "running");
+    expect(() => captureCompanyObservation(db, "am", later)).toThrow("OBSERVATION_CONFLICT");
+  } finally {
+    db.close();
+  }
+});
