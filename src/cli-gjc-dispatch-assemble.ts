@@ -181,6 +181,7 @@ export async function assembleDispatchContext(
       context.db,
       options.model_transport,
       dispatchMemoryAuthorizer(context, options),
+      () => commandNow(context),
     );
     const persistInput = persistAssembleInput(parsed.assemble_context, now, memoriesFromReference(selected));
     const prepared = await session.prepare(persistInput, evidenceForPersist(persistInput), now, sessionId);
