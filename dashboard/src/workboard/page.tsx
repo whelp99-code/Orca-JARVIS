@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useId, useState } from "react";
 import type {
   WorkboardCard,
@@ -34,7 +35,7 @@ const text = {
   why: "왜",
   what: "무엇을",
   where: "어디서",
-  who: "누가",
+  app: "실행 앱",
   how: "어떻게",
   action: "당신이 할 일",
   nothingToDo: "지금 할 일이 없습니다",
@@ -123,6 +124,7 @@ export function WorkboardPage({ data, now, onRefresh, actionClient }: WorkboardP
         </div>
       </header>
       {data.collected ? null : <p className="workboard-notice" role="status">{text.notCollected}</p>}
+      {data.company_map ? <CompanyMap data={data} map={data.company_map} at={at} /> : null}
       <section className="workboard-section" aria-labelledby={leadId}>
         <div className="workboard-section-head">
           <h2 id={leadId}>{text.lead}</h2>
@@ -167,6 +169,104 @@ export function WorkboardPage({ data, now, onRefresh, actionClient }: WorkboardP
   );
 }
 
+function CompanyMap({ data, map, at }: Readonly<{
+  data: WorkboardResponse; map: NonNullable<WorkboardResponse["company_map"]>; at: Date;
+}>) {
+  const heading = useId();
+  const [filter, setFilter] = useState("");
+  const [selected, setSelected] = useState("");
+  const cards = new Map(data.groups.flatMap(group => group.works.map(card => [card.work_id, card] as const)));
+  const areasById = new Map(map.areas.map(area => [area.area_id, area]));
+  const visible = [...cards.values()].filter(card => {
+    const areas = map.links[card.work_id]?.area_ids ?? [];
+    return filter === "" || (filter === "unlinked" ? areas.length === 0 : areas.includes(filter.slice(5)));
+  });
+  const card = visible.find(work => work.work_id === selected);
+  const link = card && map.links[card.work_id];
+  const openWork = (id: string) => { setFilter(""); setSelected(id); };
+  return (
+    <section className="workboard-section" aria-labelledby={heading}>
+      <h2 id={heading}>회사 업무 지도</h2>
+      <p>관측된 고유 작업 {map.observed_work_count}건 · 미연결 {map.unlinked_work_count}건</p>
+      <label>회사 영역 <select value={filter} onChange={event => { setFilter(event.target.value); setSelected(""); }}>
+        <option value="">전체</option>
+        <option value="unlinked">미연결 ({map.unlinked_work_count})</option>
+        {map.areas.map(area => <option key={area.area_id} value={`area:${area.area_id}`}>{area.name} ({area.observed_work_count})</option>)}
+      </select></label>
+      {visible.length === 0 ? <p role="status">이 영역에 관측된 작업이 없습니다</p> :
+        <label> 작업 <select value={selected} onChange={event => setSelected(event.target.value)}>
+          <option value="">작업 선택</option>
+          {visible.map(work => <option key={work.work_id} value={work.work_id}>{work.summary}</option>)}
+        </select></label>}
+      {card && link ? <div className="workboard-group">
+        <p>담당자 {link.owner?.name ?? "미지정"} · 영역 {link.area_ids.map(id => areasById.get(id)?.name).join(", ") || "미연결"}</p>
+        {link.dependencies.length === 0 ? <p>명시적 의존성 미연결</p> : <ul className="workboard-group-list">
+          {link.dependencies.map(edge => {
+            const incoming = edge.successor_id === card.work_id;
+            const relatedId = incoming ? edge.predecessor_id : edge.successor_id;
+            const related = cards.get(relatedId);
+            return <li key={JSON.stringify([edge.predecessor_id, edge.successor_id])}>
+              {incoming ? "선행 작업" : "후행 작업"}{" "}
+              {related ? <button type="button" onClick={() => openWork(relatedId)}>{related.summary}</button> : "관측되지 않음"}
+              <Evidence items={[{ label: "의존성 근거", value: edge.evidence_ref }]} />
+            </li>;
+          })}
+        </ul>}
+        <Evidence items={[
+          ...(link.owner ? [{ label: "담당 근거", value: link.owner.evidence_ref }] : []),
+          ...link.memberships.map(row => ({ label: "영역 연결 근거", value: row.evidence_ref })),
+          ...link.area_ids.flatMap(id => {
+            const area = areasById.get(id);
+            return area ? [{ label: "영역 정의 근거", value: area.evidence_ref }] : [];
+          }),
+        ]} />
+        <Card card={card} at={at} readOnly />
+      </div> : null}
+      <p><Link to="/approvals">기존 승인함 열기</Link></p>
+      {data.company_delta ? <CompanyDelta delta={data.company_delta} openWork={openWork} cards={cards} /> : null}
+    </section>
+  );
+}
+
+const DELTA_LABEL = {
+  resolved: "해결", unresolved: "미해결", newly_observed: "신규 관측",
+  not_comparable: "비교 불가", unchanged: "변화 없음",
+} as const;
+
+function CompanyDelta({ delta, openWork, cards }: Readonly<{
+  delta: NonNullable<WorkboardResponse["company_delta"]>;
+  openWork: (id: string) => void;
+  cards: ReadonlyMap<string, WorkboardCard>;
+}>) {
+  const heading = useId();
+  return <section aria-labelledby={heading}>
+    <h3 id={heading}>오전·오후 작업 관측 비교</h3>
+    <p>{delta.kst_date} KST · 오전 {delta.am_captured_at ? clock(delta.am_captured_at, "Asia/Seoul") : "기준 없음"}
+      {" · 오후 "}{delta.pm_captured_at ? clock(delta.pm_captured_at, "Asia/Seoul") : "관측 없음"}</p>
+    {delta.comparison !== "available" ? <p role="status">같은 날 오전·오후 관측이 모두 있어야 비교할 수 있습니다.</p> : null}
+    <ul className="workboard-group-list">
+      {delta.works.map(row => {
+        const summary = row.pm?.summary ?? row.am?.summary;
+        return <li key={row.work_id}>
+          {cards.has(row.work_id) ? <button type="button" onClick={() => openWork(row.work_id)}>{summary}</button> : summary}
+          {" · "}{DELTA_LABEL[row.classification]}
+          <ul>
+            {([["오전", row.am], ["오후", row.pm]] as const).map(([phase, work]) => {
+              return <li key={phase}>{phase} {work
+                ? `${DISPOSITION[work.state]} · ${work.rank === null ? "우선순위 표시 없음" : RANK_LABELS[work.rank]} · ${clock(work.observed_at, "Asia/Seoul")}`
+                : "관측 없음"}</li>;
+            })}
+          </ul>
+          <Evidence items={([["오전", row.am], ["오후", row.pm]] as const).flatMap(([phase, work]) => work ? [
+            { label: `${phase} 관측 근거`, value: work.evidence_ref },
+            { label: `${phase} 관측 원천`, value: work.source_key },
+          ] : [])} />
+        </li>;
+      })}
+    </ul>
+  </section>;
+}
+
 const sourceApps: Readonly<Record<string, string>> = {
   "claude": "Claude", "codex": "Codex", "omo": "OmO", "senpi": "Senpi",
   "cursor-agent": "Cursor 에이전트", "claude-desktop": "Claude 데스크톱",
@@ -197,7 +297,9 @@ function PurposeGroup({ group, at, actionClient }: Readonly<{ group: WorkboardGr
   );
 }
 
-function Card({ card, at, actionClient }: Readonly<{ card: WorkboardCard; at: Date; actionClient?: WorkboardActionClient }>) {
+function Card({ card, at, actionClient, readOnly = false }: Readonly<{
+  card: WorkboardCard; at: Date; actionClient?: WorkboardActionClient; readOnly?: boolean;
+}>) {
   const why = card.purpose.why ?? card.purpose.text;
   const action = userAction(card);
   return (
@@ -221,7 +323,7 @@ function Card({ card, at, actionClient }: Readonly<{ card: WorkboardCard; at: Da
           <dd>{card.source.scope || text.unknownSource}{card.source.host ? ` @ ${card.source.host}` : ""}</dd>
         </div>
         <div className="wb-fact">
-          <dt>{text.who}</dt>
+          <dt>{text.app}</dt>
           <dd>{card.source.app || text.unknownSource}</dd>
         </div>
         <div className="wb-fact">
@@ -229,10 +331,10 @@ function Card({ card, at, actionClient }: Readonly<{ card: WorkboardCard; at: Da
           <dd>{how(card, at)}</dd>
         </div>
       </dl>
-      <div className="wb-action">
+      {readOnly ? null : <div className="wb-action">
         <p className="wb-action-title"><span className="wb-label">{text.action}</span>{action.title}</p>
         <WorkboardActionSlot card={card} client={actionClient} fallback={action.effect} />
-      </div>
+      </div>}
       <Evidence items={card.evidence} />
     </article>
   );
@@ -241,6 +343,8 @@ function Card({ card, at, actionClient }: Readonly<{ card: WorkboardCard; at: Da
 function Evidence({ items }: Readonly<{ items: WorkboardCard["evidence"] }>) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const unique = new Map(items.map(item => [JSON.stringify([item.label, item.value]), item]));
+  if (unique.size === 0) return null;
   return (
     <div className="wb-evidence">
       <button type="button" className="wb-evidence-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)}>
@@ -248,8 +352,8 @@ function Evidence({ items }: Readonly<{ items: WorkboardCard["evidence"] }>) {
       </button>
       {open ? (
         <dl id={panelId} className="wb-evidence-list">
-          {items.map((item) => (
-            <div className="wb-evidence-item" key={`${item.label}:${item.value}`}>
+          {[...unique].map(([key, item]) => (
+            <div className="wb-evidence-item" key={key}>
               <dt>{item.label}</dt>
               <dd>{item.value}</dd>
             </div>
@@ -347,10 +451,10 @@ function deadline(iso: string, at: Date): string {
   return hours < 24 ? `마감 ${hours}시간 남음` : `마감 ${Math.ceil(hours / 24)}일 남음`;
 }
 
-function clock(iso: string): string {
+function clock(iso: string, timeZone?: string): string {
   const time = Date.parse(iso);
   if (!Number.isFinite(time)) return text.timeUnknown;
-  return new Date(time).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return new Date(time).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
 }
 
 function RouteState({ message, busy = false, onRetry }: Readonly<{ message: string; busy?: boolean; onRetry?: () => void }>) {

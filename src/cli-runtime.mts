@@ -29,6 +29,7 @@ import { tryExecuteSecondBrainReadinessCommand } from "./cli-readiness-commands.
 import { CLI_HELP } from "./cli-help-text.js";
 import { tryExecuteDeploymentCommand } from "./cli-deployment-commands.js";
 import { tryExecutePortfolioCollectCommand } from "./cli-portfolio-collect.js";
+import { tryExecuteWorkboardCompany } from "./cli-workboard-company.js";
 import { tryExecuteWorkboardReplyGap } from "./cli-workboard-reply-gap.js";
 import { CLI_OPTIONS } from "./cli-option-table.js";
 import { executeCompanyCandidates } from "./cli-company-candidates.js";
@@ -203,6 +204,8 @@ export async function execute(args: string[], dependencies: CliDependencies = {}
     const bootstrap = await executeBootstrapCommand(context);
     if (bootstrap !== undefined) return bootstrap;
     await db.assertMigrationsReady();
+    const companyWorkboard = tryExecuteWorkboardCompany(context);
+    if (companyWorkboard !== undefined) return companyWorkboard;
     const replyGap = await tryExecuteWorkboardReplyGap(context);
     if (replyGap !== undefined) return replyGap;
     if (auditHistory) return { ok: true, command: "report.remote-audit", history: readRemoteAuditHistory(db.db, argument!) };

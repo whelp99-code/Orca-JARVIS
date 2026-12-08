@@ -43,6 +43,12 @@ describe("policy-bound reference reads", () => {
     await value.runtime.close();
     expect(value.transport.closed).toBe(false); // Injected transport stays caller-owned.
   });
+  it("passes a quoted search through to the provider with its operators and punctuation", async () => {
+    const value = await fixture();
+    const query = 'What is "본사  제안서?"';
+    await value.runtime.reader.read(query, budgets);
+    expect(value.transport.calls.find(call => call.method === "sb_search")?.args["query"]).toBe(query);
+  });
   it("rejects a local privacy change during the provider query", async () => {
     const value = await fixture();
     value.transport.onCall = method => {
