@@ -23,7 +23,8 @@ async function interrupted() {
   return f;
 }
 
-describe("correction control completion from durable proof", () => {
+// Compactor fixture scans /proc open inodes synchronously (~3-30s under shared host/shard load); assertions unchanged.
+describe("correction control completion from durable proof", { timeout: 45_000 }, () => {
   it("completes after compaction and approval/lease expiry using a fresh clock", async () => {
     const f = await correctionControlFixture();
     try {
