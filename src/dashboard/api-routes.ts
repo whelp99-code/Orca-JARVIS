@@ -35,6 +35,7 @@ import { tryHandleTaskExecution } from "./task-execution-routes.js";
 import { tryHandleDashboardSession, type DashboardSessionStore } from "./session.js";
 import { tryHandleDashboardSse } from "./sse-route.js";
 import { tryHandleWorkboardRead } from "./workboard-routes.js";
+import { tryHandleConnectionHealth } from "./connection-health.js";
 import type { DashboardTerminalReader, TerminalLogResult } from "./terminal-reader.js";
 
 const LOG_LIMIT_MIN = 1;
@@ -119,6 +120,8 @@ export async function tryHandleDashboardApi(input: DashboardApiInput): Promise<b
   }
   if (tryHandleWorkboardRead({ db: input.db.db, path: input.path, response: input.response,
     requestId: input.requestId, now: input.clock(), actions: input.workboardActions })) return true;
+  if (tryHandleConnectionHealth({ path: input.path, request: input.request, response: input.response,
+    requestId: input.requestId, session: input.session, connectionHealth: input.memoryRuntime.read.connectionHealth })) return true;
   if (await tryHandleDashboardLogs(input)) return true;
   if (await tryHandleMemoryRead({ path: input.path, url: input.url, request: input.request,
     response: input.response, requestId: input.requestId, session: input.session,

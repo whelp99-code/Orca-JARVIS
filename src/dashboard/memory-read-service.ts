@@ -1,3 +1,4 @@
+import { ConnectionHealth } from "./connection-health.js";
 import { candidateTaskSourceClosed } from "../memory-candidate-task-source.js";
 import { JarvisError, type AuthorityDb } from "../db.js";
 import { isDeepStrictEqual } from "node:util";
@@ -29,9 +30,11 @@ export class MemoryReadService {
   private readonly authority: AuthorityDb; private readonly adapter: SecondBrainReadAdapter | undefined;
   private readonly tokens: MemoryTokenCache; private readonly session: DashboardSessionStore;
   private readonly clock: () => Date;
+  readonly connectionHealth: ConnectionHealth;
   constructor(private readonly options: MemoryReadServiceOptions) {
     this.authority = options.authority; this.adapter = options.adapter; this.tokens = options.tokens;
     this.session = options.session; this.clock = options.clock;
+    this.connectionHealth = new ConnectionHealth(this.session, this.clock);
   }
   status() {
     const authority = this.surfaceSnapshot();
@@ -45,13 +48,14 @@ export class MemoryReadService {
   }
   async search(query: string, limit: number) {
     const initial = this.surfaceSnapshot(); const now = this.clock();
-    if (this.adapter === undefined) return { schema_version: 1, resource: "memory-search",
+    const adapter = this.adapter;
+    if (adapter === undefined) return { schema_version: 1, resource: "memory-search",
       generated_at: now.toISOString(), state: "unavailable", query_revision: this.tokens.revision("query",
         this.session.authenticatedSessionId(), query), resource_revision: this.tokens.revision("resource",
         this.session.authenticatedSessionId(), `search\0${String(initial.privacy_epoch)}`),
       privacy_epoch: initial.privacy_epoch, provider_generation: null, items: [], truncated: false,
       omissions: ["provider_unavailable"], checked_at: now.toISOString(), fresh_until: this.freshUntil(now) };
-    const outcome = await this.adapter.search(query);
+    const outcome = await this.connectionHealth.observe(() => adapter.search(query));
     return this.withStableSurface(initial, final => {
       const allEvidence = readEvidence(outcome);
       // Forgotten records never leave the authority; superseded ones stay as metadata-only history.
@@ -80,8 +84,9 @@ export class MemoryReadService {
       privacy_epoch: authority.privacy_epoch, policy_digest: authority.policy_digest,
       tombstone_sequence: authority.tombstone_sequence, tombstone_set_root: authority.tombstone_set_root,
     });
-    if (selection === undefined || this.adapter === undefined) return undefined;
-    const outcome = await this.adapter.readPage(selection.page_id);
+    const adapter = this.adapter;
+    if (selection === undefined || adapter === undefined) return undefined;
+    const outcome = await this.connectionHealth.observe(() => adapter.readPage(selection.page_id));
     return this.withStableSurface(authority, final => {
       const evidence = readEvidence(outcome).find(item => item.record?.record_id === selection.record_id
         && item.record.record_digest === selection.record_digest
@@ -180,10 +185,11 @@ export class MemoryReadService {
   }
   async conflicts(limit: number) {
     const initial = this.surfaceSnapshot();
-    if (this.adapter === undefined) return { schema_version: 1, resource: "memory-conflicts",
+    const adapter = this.adapter;
+    if (adapter === undefined) return { schema_version: 1, resource: "memory-conflicts",
       generated_at: this.clock().toISOString(), state: "unavailable", privacy_epoch: initial.privacy_epoch,
       items: [], truncated: false };
-    const outcome = await this.adapter.openConflicts();
+    const outcome = await this.connectionHealth.observe(() => adapter.openConflicts());
     return this.withStableSurface(initial, final => {
       const visible = outcome.kind === "conflicts" ? outcome.conflicts.filter(item =>
         !this.suppressed(item.left) && !this.suppressed(item.right)) : [];
