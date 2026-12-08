@@ -37,7 +37,8 @@ async function scenario(name: string) {
   return result;
 }
 
-describe("personal-OS rehearsal scenarios", () => {
+// Test harness budget only: installProviderRelease builds a wheel and venv via uv under shared load.
+describe("personal-OS rehearsal scenarios", { timeout: 45_000 }, () => {
   it("reports jm-server offline as unavailable without a live host", async () => {
     const result = await scenario("jm-server-offline");
     expect(result.outcome).toBe("unavailable");
