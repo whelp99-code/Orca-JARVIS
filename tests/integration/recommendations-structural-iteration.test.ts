@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AuthorityDb,
   buildCurrentState,
@@ -19,18 +22,9 @@ import {
   REPLACEMENT_ID,
   task18Request,
 } from "../fixtures/recommendation-fixture.js";
-import { tempDb } from "../helpers.js";
 
 // Every instant here sits inside the window the cited evidence is valid for: a context resting on
 // live Linux facts expires with them, so a recommendation built from one lives minutes, not hours.
-
-async function setup() {
-  const db = new AuthorityDb(tempDb());
-  await db.migrate();
-  const context = await persistTask18Context(db);
-  const service = new Recommendations(db);
-  return { context, db, service };
-}
 
 function corruptProvenance(db: AuthorityDb, recommendationId: string): void {
   const row = db.db.prepare("SELECT canonical_envelope_json FROM personal_recommendations WHERE recommendation_id=?").get(recommendationId);
@@ -75,9 +69,34 @@ function insertTerminal(db: AuthorityDb, input: TerminalTransitionIdentity,
 }
 
 describe("Task 18 structural iteration 1", () => {
-  it("preserves exact public transition time independently from compatibility recorded time", async () => {
+  let directory: string;
+  let context: Awaited<ReturnType<typeof persistTask18Context>>;
+  let caseNumber = 0;
+
+  beforeAll(async () => {
+    directory = mkdtempSync(join(tmpdir(), "jarvis-transition-"));
+    const db = new AuthorityDb(join(directory, "seed.sqlite"));
+    try {
+      context = await persistTask18Context(db);
+      await db.db.backup(join(directory, "fixture.sqlite"));
+    } finally { db.close(); }
+  });
+
+  afterAll(() => {
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  function setup() {
+    // Each case can corrupt its own database without replaying migrations or fixture approvals.
+    const path = join(directory, `case-${++caseNumber}.sqlite`);
+    copyFileSync(join(directory, "fixture.sqlite"), path);
+    const db = new AuthorityDb(path);
+    return { context, db, service: new Recommendations(db) };
+  }
+
+  it("preserves exact public transition time independently from compatibility recorded time", () => {
     // Given
-    const { context, db, service } = await setup();
+    const { context, db, service } = setup();
     try {
       const created = service.create(task18Request(context));
       const exact = created.recommendation.freshness.fresh_until;
@@ -99,9 +118,9 @@ describe("Task 18 structural iteration 1", () => {
     } finally { db.close(); }
   });
 
-  it("replays exact supersession after the replacement later becomes terminal", async () => {
+  it("replays exact supersession after the replacement later becomes terminal", () => {
     // Given
-    const { context, db, service } = await setup();
+    const { context, db, service } = setup();
     try {
       const source = service.create(task18Request(context));
       const replacement = service.create(task18Request(context, REPLACEMENT_ID));
@@ -123,7 +142,7 @@ describe("Task 18 structural iteration 1", () => {
 
   it("uses one stable typed error across every public recommendation read surface", async () => {
     // Given
-    const { context, db, service } = await setup();
+    const { context, db, service } = setup();
     try {
       const created = service.create(task18Request(context));
       corruptProvenance(db, RECOMMENDATION_ID);
@@ -142,11 +161,11 @@ describe("Task 18 structural iteration 1", () => {
     } finally { db.close(); }
   });
 
-  it("rejects well-shaped incorrect transition identity and event evidence for every terminal class", async () => {
+  it("rejects well-shaped incorrect transition identity and event evidence for every terminal class", () => {
     const states = ["accepted", "rejected", "expired", "superseded", "dismissed"] as const;
     for (const state of states) {
       // Given
-      const { context, db, service } = await setup();
+      const { context, db, service } = setup();
       try {
         const source = service.create(task18Request(context));
         const replacement = state === "accepted" || state === "superseded"
@@ -189,7 +208,7 @@ describe("Task 18 structural iteration 1", () => {
       } finally { db.close(); }
     }
 
-    const { context, db, service } = await setup();
+    const { context, db, service } = setup();
     try {
       const source = service.create(task18Request(context));
       const identity: TerminalTransitionIdentity = { recommendation_id: source.recommendation.id, rank: 1,
@@ -197,11 +216,11 @@ describe("Task 18 structural iteration 1", () => {
       insertTerminal(db, identity, `sha256:${"b".repeat(64)}`, transitionDigest(identity), identity.occurred_at);
       expectPublicRecommendationError(() => service.project("2026-08-28T12:02:00.000Z"));
     } finally { db.close(); }
-  }, 30_000);
+  });
 
   it("uses the exact shared error for corrupt event identity across every decoding read surface", async () => {
     // Given
-    const { context, db, service } = await setup();
+    const { context, db, service } = setup();
     try {
       const source = service.create(task18Request(context));
       const identity: TerminalTransitionIdentity = { recommendation_id: source.recommendation.id, rank: 1,
@@ -222,9 +241,9 @@ describe("Task 18 structural iteration 1", () => {
     } finally { db.close(); }
   });
 
-  it("does not relabel an operational SQLite failure", async () => {
+  it("does not relabel an operational SQLite failure", () => {
     // Given
-    const { context, db, service } = await setup();
+    const { context, db, service } = setup();
     service.create(task18Request(context));
     db.close();
     // When / Then
@@ -237,11 +256,11 @@ describe("Task 18 structural iteration 1", () => {
     }
   });
 
-  it("accepts exact identity for all terminal variants readable through their public level", async () => {
+  it("accepts exact identity for all terminal variants readable through their public level", () => {
     const states = ["accepted", "rejected", "expired", "superseded", "dismissed", "snoozed"] as const;
     for (const state of states) {
       // Given
-      const { context, db, service } = await setup();
+      const { context, db, service } = setup();
       try {
         const source = service.create(task18Request(context));
         const replacement = state === "superseded" ? service.create(task18Request(context, REPLACEMENT_ID)) : undefined;
@@ -267,5 +286,5 @@ describe("Task 18 structural iteration 1", () => {
         }
       } finally { db.close(); }
     }
-  }, 30_000);
+  });
 });
