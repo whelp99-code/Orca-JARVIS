@@ -2,7 +2,7 @@
 
 # migrations/ — immutable SQLite authority schema
 
-Score 13 (110 SQL files; table names are the public surface; `authority_revocations` / `verification_evidence` / `memory_outbox` hubs). Distinct from parent “new file, never edit bytes”: journal mechanics live here.
+Score 5 (126 tracked files, 0 immediate subdirectories, 487,198/487,198 code bytes, 0 export declaration lines). SQLite migration journal and shipped DDL.
 
 ## OVERVIEW
 Forward-only SQLite DDL applied by `MigrationStore.migrate()`; `schema_migrations.id` is the **filename**, checksum SHA-256 of exact bytes.
@@ -18,13 +18,14 @@ Forward-only SQLite DDL applied by `MigrationStore.migrate()`; `schema_migration
 | Task pipeline | `058`–`064` | artifacts, certifications, git pubs, completions |
 | Remote auth v2 | `056`, `081`–`083` | quarantines `033` WebAuthn tables |
 | Local retention | `089`–`096` | write-once digest/claim identity |
+| Company map | `113_workboard_company_map.sql` | company map revision and AM/PM observation storage |
 | Apply | `src/migration-store.ts` | `readdir` + `.sql` lexicographic sort |
 | Dist copy | `scripts/copy-migrations.mjs` | whole dir → `dist/migrations` |
 
 ## CONVENTIONS
 - Grammar `NNN_snake.sql`. Prefixes 001…N contiguous, **not unique**: duplicate prefixes are two journal rows.
 - Apply order is **filename sort**, not numeric id (`074_memory_*` before `074_retention_*`).
-- Duplicate prefixes on disk: `028`, `072`, `073`, `074`, `075`, `079`, `080`, `097` (two each); `098` has three.
+- Duplicate prefixes on disk: `028`, `072`, `073`, `074`, `075`, `079`, `080`, `097` (two each); `098` has three; `099`–`101` each have two.
 - `055_memory_candidate_authority_v6.sql` is `SELECT 1;` (`056` shipped first; rebuild is `057`).
 - Rebuild pattern: `RENAME TO *_vN` → `CREATE` live name → `DROP` old. Task30 recovery special-cases `042` and `045`.
 - Immutability via `BEFORE UPDATE/DELETE` `RAISE(ABORT,…)`. RFC3339 millis timestamps; `json_valid` on JSON; digests `sha256:`+hex.

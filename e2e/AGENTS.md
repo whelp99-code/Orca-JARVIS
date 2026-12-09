@@ -2,7 +2,7 @@
 
 # e2e/ — Playwright specs, serial, not Vitest
 
-Score 6 (21 TypeScript files; distinct from dashboard unit tests). Configs live at repo root, not here.
+Score 7 (22 tracked files, 0 immediate subdirectories, 122,669/122,669 code bytes, 45 export declaration lines). Playwright fixtures, specs, and profile boundaries.
 
 ## OVERVIEW
 Browser specs and harnesses. Default `npm run test:e2e` is not this whole directory. `npm run verify` does not run these specs.
@@ -10,8 +10,10 @@ Browser specs and harnesses. Default `npm run test:e2e` is not this whole direct
 ## WHERE TO LOOK
 | Surface | Files | How to run |
 |---------|-------|------------|
-| Default gate | `control-center.spec.ts`, `task-lineage.spec.ts`, `sse-recovery.spec.ts` | `npm run test:e2e` (`playwright.config.ts`) |
+| Default gate | `control-center.spec.ts`, `task-lineage.spec.ts`, `sse-recovery.spec.ts`, `phone-gateway-spa.spec.ts` | `npm run test:e2e` (`playwright.config.ts`) |
 | Production smoke | `production-smoke.spec.ts` | `JARVIS_E2E_NO_FIXTURE=1` |
+| Native evening | `native-evening.spec.ts` | spec on disk; not in the `e2e` profile argv |
+| Finance-readable cards | `finance-readable-cards.spec.ts` | `npm run test:e2e:finance-readable` |
 | Memory / task32 | `task32-memory*.spec.ts` | `playwright.task32.config.ts`; no shared webServer |
 | Remote approval | `remote-approval*.spec.ts`, `remote-approval-*.ts` | `playwright.remote.config.ts` |
 | Phone SPA | `phone-gateway-spa.spec.ts` | forbidden routes stay closed |

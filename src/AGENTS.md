@@ -2,7 +2,7 @@
 
 # src/ — backend authority library + CLI
 
-Earned this file: score 15 (681 top-level `.ts`/`.mts`, `index.ts` barrel, >30 symbols, >10 exports, centrality). Distinct domain: flat NodeNext library. Nested exceptions: `dashboard/`, `integration/` (own files).
+Score 9 (760 tracked files, 2 immediate subdirectories, 4,455,397/4,455,397 code bytes, 3406 export declaration lines, index.ts barrel). Authority code and CLI. Child guides cover HTTP and Core5 integration.
 
 ## OVERVIEW
 Flat domain-heavy Node library. `index.ts` is a barrel, not a complete public surface (most modules are path-imported). Runtime entries: `cli.ts` (`jarvis` → `dist/src/cli.js`), `dashboard/main.ts`; extra processes `phone-gateway-main.ts`, `task-verifier-main.ts`, `phone-memory-client-mcp.ts`.
@@ -10,8 +10,8 @@ Flat domain-heavy Node library. `index.ts` is a barrel, not a complete public su
 ## WHERE TO LOOK
 | Task | File | Notes |
 |------|------|-------|
-| SQLite + errors | `db.ts` | re-exports `AuthorityDb`/`JarvisError`; ~544 inbound. Class lives in `authority-worker-store.ts` (mixin chain). Lightweight error: `jarvis-error.ts` |
-| Canonical JSON | `canonical.ts` | `canonicalize`; ~288 inbound |
+| SQLite + errors | `db.ts` | re-exports `AuthorityDb`/`JarvisError`. Class lives in `authority-worker-store.ts` (mixin chain). Lightweight error: `jarvis-error.ts` |
+| Canonical JSON | `canonical.ts` | `canonicalize`; common digest shape, not the only one |
 | Approvals | `control-plane.ts` | `ControlPlane` stage/decide/claim/settle; crypto in `control-plane-contract.ts` |
 | Receipts | `receipt.ts` | Ed25519; `RECEIPT_DOMAIN` / `POLICY_DOMAIN` / `VERIFICATION_DOMAIN` |
 | Domain types | `types.ts`, `personal-contracts.ts` | type-only census; brand/envelope hub |
@@ -20,12 +20,12 @@ Flat domain-heavy Node library. `index.ts` is a barrel, not a complete public su
 | GJC | `gjc.ts`, `service.ts` | MCP client (`shell: false`); `GjcRuntimeService` |
 | Supervision | `live-supervisor.ts`, `progress.ts`, `progress-signal.ts` | observe-only facade |
 | Workflow | `loopgraph.ts`, `runbook.ts`, `microloops.ts` | `DEFAULT_AGENTOPS_LOOP` |
-| Memory | `memory-projection-authority.ts`, `memory-outbox.ts`, `second-brain-effect-v2.ts` | bind/suppress (~103 importers); outbox; V2 write contract (~62) |
+| Memory | `memory-projection-authority.ts`, `memory-outbox.ts`, `second-brain-effect-v2.ts` | bind/suppress; outbox; V2 write contract. Importer counts not remeasured |
 | Second brain | `second-brain-transport.ts`, `second-brain-adapter.ts` | supervised MCP child; frozen schemas |
 | Daily loop | `daily-loop.ts`, `daily-loop-time.ts` | facade; fixed KST offset, not Intl |
 | Evolution | `budgeted-evolution-engine.ts`, `evolution-*.ts` | shadow only |
 | Projections | `state-projection.ts`, `task-timeline.ts` | often wrapped by `recommendation-*` |
-| CLI dispatch | `cli-runtime.mts` | `execute`; deployment/portfolio before any DB open |
+| CLI dispatch | `cli.ts`, `cli-runtime.mts` | `cli.ts` re-exports `execute`; deployment/portfolio before any DB open |
 | HTTP/API | `dashboard/` | own AGENTS.md |
 | Core5 reads | `integration/` | own AGENTS.md; default off |
 
@@ -34,7 +34,7 @@ Flat domain-heavy Node library. `index.ts` is a barrel, not a complete public su
 - `src/dashboard/` is a nested domain; do not dump HTTP details here.
 - Domain in filename (`memory-*`, `task-*`, `second-brain-*`), not nested packages. Facades (`task-spec.ts`, `memory-lifecycle-api.ts`, `orca-public-api.ts`) re-export split modules.
 - Digests: `sha256:` + `canonicalize` + NUL-terminated domain (`orca-jarvis/.../v1\0`). Exact-key parsers; `JarvisError("SCREAMING_CODE")`. Injected clocks. SQLite `.transaction(…).immediate()`.
-- Wire JSON: snake_case. `schema_version` is usually `1`. Measured exceptions: scoped-write and phone memory body `4`, `integration/` finance reads `2`. Do not treat undeclared refresh profiles as accepted.
+- Wire JSON: snake_case. `schema_version` is usually `1`. Measured exceptions: scoped-write family `4` (`memory-scoped-outbox.ts`, `memory-scoped-write-publication.ts`, `memory-scoped-write-request.ts`, `second-brain-scoped-write-result.ts`); phone memory body `4`; `integration/` finance reads `2`; dashboard reviewed-candidate decision `2`. Read the owning module. Do not treat an undeclared profile as accepted.
 
 ## ANTI-PATTERNS
 - `live-supervisor.ts` never sends or mutates terminals.

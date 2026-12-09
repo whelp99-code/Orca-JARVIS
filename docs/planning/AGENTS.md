@@ -2,7 +2,7 @@
 
 # docs/planning/ — ADR notes, not activation records
 
-Score 4 (124 Markdown files; distinct decision-record domain). Parent docs index this tree; this file is the reading rule.
+Score 3 (124 tracked files, 0 immediate subdirectories, 0/682,213 code bytes, 0 export declaration lines). Historical decision records and proposed contracts.
 
 ## OVERVIEW
 Decision records, mostly 2026-09-08/09. Implemented-in-isolation is not operational activation. Several notes stay HOLD until a named contract is solved.

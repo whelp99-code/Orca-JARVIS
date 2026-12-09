@@ -2,7 +2,7 @@
 
 # docs/personal-os/ — Linux release procedure
 
-Score 4 (9 files; distinct executable procedure). Parent docs cover the rest of the tree; this file is the release contract.
+Score 0 (16 tracked files, 0 immediate subdirectories, 0/252,243 code bytes, 0 export declaration lines). Linux release procedure.
 
 ## OVERVIEW
 `release.md` is the executable Linux procedure. `architecture.md` is a frozen design contract and does not claim the personal-OS workflows are implemented.
@@ -10,7 +10,7 @@ Score 4 (9 files; distinct executable procedure). Parent docs cover the rest of 
 ## WHERE TO LOOK
 | File | Role |
 |------|------|
-| `release.md` | roots, health gates, rehearsal, rollback, publish/unpublish |
+| `release.md` | roots, health gates, rehearsal, rollback, publish/unpublish and activation of an existing receipted release |
 | `contracts.md` | envelope families; not a claim of implementation |
 | `operations.md` | fixed `Asia/Seoul` schedule labels; a list is not activation proof |
 | `privacy-security.md` | `no_data` returns `abstain` |
