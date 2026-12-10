@@ -2,7 +2,7 @@
 
 # config/ — policy and schema JSON
 
-Score 4 (13 JSON files; distinct policy domain; no executable entry). Parent covers the stack; this file is the policy map.
+Score 0 (17 tracked files, 0 immediate subdirectories, 0/14,450 code bytes, 0 export declaration lines). Policy documents and schemas.
 
 ## OVERVIEW
 Checked-in policy, examples, and JSON Schema 2020-12 documents. Nothing here starts a process.
@@ -11,6 +11,7 @@ Checked-in policy, examples, and JSON Schema 2020-12 documents. Nothing here sta
 | File | Role |
 |------|------|
 | `personal-os-policy.json` | live policy; `scripts/copy-migrations.mjs` copies this file into `dist` |
+| `backup-policy.json` | RPO and restore-order labels; not a timer activation proof |
 | `command-policy.json` | two argv allowlists, both `network: denied`, `filesystem: run-root` |
 | `dashboard-runtime.schema.json` | requires `host` + `port` |
 | `personal-os-runtime.schema.json` | requires `schema_version` + `mode` |

@@ -2,7 +2,7 @@
 
 # tests/fixtures/ — harnesses and declared records
 
-Earned this file (score 12, files remeasured 99). `memoryDatabase` is the memory-DB hub; importer count was not remeasured. Distinct from Vitest suites. `task27/` and `task30/` are single-file corpora; parent covers them.
+Score 5 (113 tracked files, 2 immediate subdirectories, 503,671/1,154,576 code bytes, 361 export declaration lines). Reusable test data and compiled fixtures.
 
 ## OVERVIEW
 Compiled harnesses and JSON/PEM corpora for Vitest/Playwright/process tests — not a public package.

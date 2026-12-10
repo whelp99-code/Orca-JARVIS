@@ -2,7 +2,7 @@
 
 # contracts/ — frozen Second Brain MCP / scoped JSON
 
-Score 9 (23 frozen MCP/scoped files in a 34-file tree; byte+sidecar dual pin; `second-brain-mcp-v1.json` highest inbound). Not JS modules.
+Score 3 (33 tracked files, 1 immediate subdirectory, 0/323,962 code bytes, 0 export declaration lines). Frozen transport bytes and checksum sidecars.
 
 ## OVERVIEW
 Frozen UTF-8 JSON snapshots plus `<name>.json.sha256` sidecars; loaded by `src/second-brain-transport-contract.ts` `loadSecondBrainContract`.

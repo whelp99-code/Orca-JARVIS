@@ -2,7 +2,7 @@
 
 # dashboard/ — React 19 / Vite control-center UI
 
-Score 13 (distinct browser app; 152 files; `api.ts` ~28 importers, count not remeasured). Parent covers stack/tsconfig; this file is the UI map.
+Score 8 (180 tracked files, 3 immediate subdirectories, 944,455/1,067,075 code bytes, 291 export declaration lines, own Vite config). React/Vite application and browser-side state.
 
 ## OVERVIEW
 Vite+React control-center UI; emit `dist/dashboard`; tests via this dir's `vite.config.ts` (jsdom, globals).

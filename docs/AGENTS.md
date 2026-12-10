@@ -2,7 +2,7 @@
 
 # docs/ — decision records and one Linux procedure
 
-Score 6 (244 files; five subtrees). Earned a file because prose here is not source and is easy to treat as current.
+Score 3 (121 tracked files, 4 immediate subdirectories, 0/3,736,043 code bytes, 0 export declaration lines). Documentation index and rules for historical material.
 
 ## OVERVIEW
 Markdown contracts, handoffs, and ADRs. Only `personal-os/release.md` is the executable Linux procedure. A dated APPROVE applies to the tree that was measured.

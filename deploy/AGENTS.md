@@ -2,7 +2,7 @@
 
 # deploy/ — host-absolute user systemd units
 
-Score 6 (21 units; distinct from `ops/` publish scripts and from `src/`). `src/` does not import this tree.
+Score 3 (21 tracked files, 1 immediate subdirectory, 0/11,444 code bytes, 0 export declaration lines). Unit templates and timers.
 
 ## OVERVIEW
 User-manager units for the Linux authority host. Paths are absolute, not rendered templates. A unit file on disk is not proof the unit is active.

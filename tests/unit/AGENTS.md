@@ -2,7 +2,7 @@
 
 # tests/unit/ — injected runners
 
-Earned this file (score 14): 222 `.test.ts` files, distinct domain (parsers, contracts, policy). No HTTP server and no `dist/` spawn. Parent owns the profile enum and the no-live-Orca rule.
+Score 5 (269 tracked files, 0 immediate subdirectories, 1,691,688/1,691,688 code bytes, 1 export declaration lines). Parser, contract, and policy tests.
 
 ## OVERVIEW
 Vitest modules that import `src/` in-process. Profile include is `tests/unit/**` only.

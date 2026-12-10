@@ -2,7 +2,7 @@
 
 # tests/ — backend Vitest tree
 
-Earned this file (score 14, remeasured 2026-11-21): unit 222 + integration 422 + fixtures 99 + longitudinal 10. Distinct from Playwright `e2e/` and dashboard Vite tests. Child files: `unit/`, `integration/`, `fixtures/`.
+Score 4 (12 tracked files, 4 immediate subdirectories, 63,728/63,728 code bytes, 15 export declaration lines). Backend test profiles. Child guides cover unit tests, integration tests, and spawnable fixtures.
 
 ## OVERVIEW
 Backend Vitest only. Dashboard React tests live in `dashboard/src`. Playwright specs live in `e2e/`.
@@ -10,17 +10,17 @@ Backend Vitest only. Dashboard React tests live in `dashboard/src`. Playwright s
 ## WHERE TO LOOK
 | Task | Location | Notes |
 |------|----------|-------|
-| Isolated parsers/contracts | `unit/` (222) | own AGENTS.md |
-| HTTP/CLI/SQLite/process | `integration/` (422) | own AGENTS.md |
+| Isolated parsers/contracts | `unit/` | own AGENTS.md |
+| HTTP/CLI/SQLite/process | `integration/` | own AGENTS.md |
 | Shared temp DB + Ed25519 | `helpers.ts` | `tempDb`, `initialized`, `localKey`, `snapshot`, `decisionReceiptFor` |
 | Spawnable harnesses | `fixtures/` | own AGENTS.md; emit `dist/tests/fixtures/` |
-| Personal-OS eval | `longitudinal/` (10) | `scripts/personal-os-eval.mjs`; legacy `test/fixtures/personal-os/` |
+| Personal-OS eval | `longitudinal/` | `scripts/personal-os-eval.mjs`; legacy `test/fixtures/personal-os/` |
 | GUI Electron/driver | vitest `gui` include | two integration files; excluded from every other profile |
 | Legacy acceptance JSON | `test/fixtures/` (singular) | `pre-gjc-e2e.json`; not under `tests/` |
 
 ## CONVENTIONS
 - `JARVIS_TEST_PROFILE` is `backend` / `unit` / `integration` / `gui`. Unknown throws `TEST_PROFILE_INVALID`. `backend` include is `tests/**`; `unit` and `integration` are directory-scoped, so `longitudinal/` runs only on `backend`.
-- Empty-args `backend` shards `1/2` then `2/2`.
+- Unfiltered backend runs unit and integration/longitudinal shards in parallel, with serial files within each shard.
 - ESM NodeNext `.js` specifiers from `.ts`. Mix barrel `src/index.js` and deep `src/*.js`.
 - Inject clock / fixture `NOW` (2026-08-28 family). Product CLI has no clock flag — spawn `fixtures/compiled-daily-cli.ts`.
 - HTTP via `undici` against `127.0.0.1` + `X-JARVIS-CSRF`. Child: `once(child, "exit"|"message")` before work.

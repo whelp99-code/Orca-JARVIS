@@ -2,7 +2,7 @@
 
 # src/integration/ — Core5 read/draft boundary
 
-Earned this file: score 9 (17 TS, `index.ts`, >10 exports, own flag). Distinct domain: the only nested package under flat `src/`.
+Score 9 (25 tracked files, 0 immediate subdirectories, 85,003/85,003 code bytes, 110 export declaration lines, index.ts barrel). Core5 adapters and provider boundaries.
 
 ## OVERVIEW
 Optional Core5 integration. `isCore5IntegrationEnabled` is false unless `CORE5_INTEGRATION_ENABLED` is `1` or `true` (any case). `index.ts` re-exports this tree; nothing here imports `../index.js`.

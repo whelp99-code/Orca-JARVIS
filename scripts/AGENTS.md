@@ -2,7 +2,7 @@
 
 # scripts/ — Node ESM build / test / package drivers
 
-Score 10 (50 files, 90% code; `scripts/lib` is the only importable layer). `src/` does not import this tree.
+Score 7 (60 tracked files, 1 immediate subdirectory, 266,191/266,191 code bytes, 105 export declaration lines). Build, verification, and packaging drivers.
 
 ## OVERVIEW
 `.mjs` CLIs plus `lib/` helpers; not in `tsconfig.json` or eslint paths; hand-written `lib/*.d.mts` beside some modules.
@@ -23,7 +23,7 @@ Score 10 (50 files, 90% code; `scripts/lib` is the only importable layer). `src/
 | Test scratch | `lib/test-environment.mjs`, `lib/test-process.mjs` |
 
 ## CONVENTIONS
-- Profiles: `backend|unit|integration|dashboard|gui|e2e|acceptance|smoke`. Filter-less backend runs Vitest `--shard=1/2` then `2/2`. Dashboard splices `--config dashboard/vite.config.ts --no-file-parallelism`.
+- Profiles: `backend|unit|integration|dashboard|gui|e2e|acceptance|smoke`. The dashboard profile adds `--config dashboard/vite.config.ts --no-file-parallelism`.
 - `createTestEnvironment`: mode 0700, default `~/.cache/orca-jarvis/tests`; invalid `TMPDIR` is not remapped. GUI on Linux without `DISPLAY` prefixes `bwrap`.
 - Build: exclusive SQLite lock in `dist`; compile in staging; copy migrations/contracts; replace `BACKEND_OUTPUT_ROOTS` (`src,tests,migrations,contracts`); write `dist/build-metadata.json` last. Concurrent → `BACKEND_BUILD_ACTIVE`. `source_dirty=true` is not a deployable SHA.
 - `copy-migrations.mjs` also copies `config/personal-os-policy.json` and an allow-list of 22 contract files (not `cancellation-result-v1.json`).

@@ -2,7 +2,7 @@
 
 # tests/integration/ — process and HTTP Vitest
 
-Earned this file (score 14): 422 files, distinct domain (live loopback HTTP, CLI spawn, SQLite). Profile include is `tests/integration/**` only. Parent owns profile names, clock injection, and the no-sleep rule.
+Score 7 (446 tracked files, 0 immediate subdirectories, 3,327,284/3,327,284 code bytes, 17 export declaration lines). Loopback HTTP, process spawning, and SQLite integration tests.
 
 ## OVERVIEW
 Vitest specs that open a temp DB, bind `127.0.0.1`, or spawn `dist/`. Not the unit parser tree.
@@ -14,8 +14,8 @@ Vitest specs that open a temp DB, bind `127.0.0.1`, or spawn `dist/`. Not the un
 | Dashboard HTTP | `dashboard-*.test.ts` | `createDashboardServer` + `X-JARVIS-CSRF` / Origin |
 | Phone gateway | `phone-gateway*.test.ts` | loopback; port 4176 is the fixture reservation |
 | Morning CLI process | `daily-morning-cli-process.test.ts` | spawns `dist/tests/fixtures/compiled-daily-cli.js` |
-| GJC assemble | `gjc-dispatch-assemble.test.ts` | 909 lines; largest file in this tree |
-| Task 32 HTTP/memory | `task32-*.test.ts` | largest filename cluster |
+| GJC assemble | `gjc-dispatch-assemble.test.ts` | 908 newlines (`wc -l`) |
+| Task 32 HTTP/memory | `task32-*.test.ts` | memory HTTP and session boundaries |
 | Electron package | `package-electron.test.ts` vs `package-electron-real.test.ts` | real driver is gui-profile only |
 | Non-TS specs | `backend-build.test.mjs`, `runtime-identity.test.mjs`, `daemon-runtime-cli.test.mjs` | still Vitest |
 

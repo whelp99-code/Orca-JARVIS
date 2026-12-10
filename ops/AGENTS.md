@@ -2,7 +2,7 @@
 
 # ops/ — publish, portfolio, and key CLIs
 
-Score 5 (16 files; distinct from `deploy/` units and from `scripts/` drivers). `src/` does not import this tree. These files call `dist/`, not `src/`.
+Score 2 (17 tracked files, 4 immediate subdirectories, 61,418/63,577 code bytes, 0 export declaration lines). Operator scripts for release and host operations.
 
 ## OVERVIEW
 Host-absolute publish and ingest scripts. Success is one JSON line on stdout. Error tokens go to stderr; usage and refusal exit 2.
@@ -21,7 +21,7 @@ Host-absolute publish and ingest scripts. Success is one JSON line on stdout. Er
 ## CONVENTIONS
 - `JARVIS_STATE_ROOT` defaults to `/home/jm/.local/state/orca-jarvis`. Node default is the 24.19.0 absolute path.
 - Release dirs are 40 hex under `releases/`. Activation is `ln` then `mv -Tf` of `current`.
-- Package publish moves `current` only with `--activate` and `JARVIS_PRODUCTION_ACTIVATION_APPROVAL=approved`.
+- Package activation uses `--activate` during publish or `--activate-published <sha>` for an existing receipted release. Both modes require `JARVIS_PRODUCTION_ACTIVATION_APPROVAL=approved`.
 - Receipt JSON is `schema_version: 1`, sorted keys, compact separators, trailing newline. Release root mode 0700; payload 0644/0755.
 - Digests use a domain string plus NUL. `node_modules` is hard-linked into the stage and omitted from the payload digest.
 

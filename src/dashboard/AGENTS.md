@@ -2,7 +2,7 @@
 
 # src/dashboard/ — Node HTTP/API for the control center
 
-Earned this file: score 13 (77 TS modules, no barrel, loopback HTTP domain). Distinct from parent `src/` and from the React app in `dashboard/`.
+Score 7 (92 tracked files, 0 immediate subdirectories, 485,711/485,711 code bytes, 403 export declaration lines). Loopback HTTP server and its API boundary.
 
 ## OVERVIEW
 Dashboard server. Entry `main.ts` builds `AuthorityDb` + `runtimeCapabilityProbe()` + `defaultRunner`, then `createDashboardServer()`.
@@ -15,10 +15,11 @@ Dashboard server. Entry `main.ts` builds `AuthorityDb` + `runtimeCapabilityProbe
 | Backend↔frontend contracts | `read-model.ts` (`DashboardReadModel`); types in `legacy-read-contracts.ts` / `contracts.ts` |
 | Authority HTTP | `authority-routes.ts`, `authority-service.ts` (`decideDashboardRequest` / `executeDashboardRequest`) |
 | Task execution | `task-execution-service.ts`, `task-execution-read.ts`, `task-routing-read.ts` |
-| Memory | `memory-mutation-service.ts`, `memory-read-service.ts`, `memory-runtime.ts`, `memory-session-source.ts` |
+| Memory | `memory-read-routes.ts`, `memory-mutation-routes.ts`, `memory-read-fence-routes.ts`; services `memory-mutation-service.ts`, `memory-read-service.ts`, `memory-runtime.ts`, `memory-session-source.ts` |
 | Personal | `personal-today.ts` (`todayProjection`), `personal-privacy.ts`, `personal-routes.ts` |
 | Session/auth | `session.ts`, `phone-session.ts` (shared with phone gateway) |
 | Portfolio | `portfolio-collector-main.ts` (separate process), `portfolio-collector.ts`, `portfolio-auth.ts`, `portfolio-spool.ts` |
+| Connection health | `connection-health.ts` projects bounded provider health for the dashboard session |
 | SSE | `events.ts` (`ReconcileHub`), `sse-route.ts`, `sse-bounded-sink.ts` |
 | Boundary | `request-boundary.ts`, `validation.ts`, `redaction.ts`, `http.ts`, `terminal-reader.ts` |
 
@@ -27,7 +28,8 @@ Dashboard server. Entry `main.ts` builds `AuthorityDb` + `runtimeCapabilityProbe
 - Playwright fixture server: `tests/fixtures/dashboard-http-server.ts`, not this tree.
 - `portfolio-collector-main.ts` is a separate process; collector does not open authority DB (HMAC spool only).
 - `server.ts` composes routes + SSE + sessions + static assets over one `AuthorityDb`. Bind host `127.0.0.1`; non-loopback → `LOCAL_SESSION_REQUIRED`.
-- Mutations: CSRF `x-jarvis-csrf`, exact Origin match, `MAX_JSON_BODY_BYTES` 64KiB. JSON `schema_version: 1`, snake_case, exact-key parsers.
+- Mutations: CSRF `x-jarvis-csrf`, exact Origin match, `MAX_JSON_BODY_BYTES` 64KiB. JSON is usually `schema_version: 1`, snake_case, exact-key parsers. `MemoryReviewedCandidateDecisionSchema` is literal `2` (`memory-validation.ts`).
+- Runtime pin `127.0.0.1:4173` and `/api/v1/health` live in `src/dashboard-runtime-config.ts`, not in this directory.
 - SSE: max 128 clients; frame 16KiB / buffer 128KiB.
 
 ## ANTI-PATTERNS
