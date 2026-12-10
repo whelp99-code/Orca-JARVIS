@@ -272,7 +272,8 @@ it("leaves a notification addressing a removed recommendation, with the integrit
   expect(rebuilt.db.prepare(like).pluck().get(encodeURIComponent(recommendation))).toBe(1);
 });
 
-it("keeps audit lineage when the citing context is removed with its observation", async () => {
+// Source migration and fresh authority reconstruction both do SQLite disk I/O.
+it("keeps audit lineage when the citing context is removed with its observation", { timeout: 15_000 }, async () => {
   const db = new AuthorityDb(tempDb()); opened.push(db);
   const chain = await localObservationChain(db);
   const audited = scalar(db, "SELECT COUNT(*) FROM personal_context_audit_events");
