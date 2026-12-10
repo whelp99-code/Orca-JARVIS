@@ -2,7 +2,7 @@
 
 # src/ — backend authority library + CLI
 
-Score 9 (760 tracked files, 2 immediate subdirectories, 4,455,397/4,455,397 code bytes, 3406 export declaration lines, index.ts barrel). Authority code and CLI. Child guides cover HTTP and Core5 integration.
+Score 9 (760 tracked files, 4 immediate subdirectories, 4,455,397/4,455,397 code bytes, 3406 export declaration lines, index.ts barrel). Authority code and CLI. Child guides cover HTTP and Core5 integration.
 
 ## OVERVIEW
 Flat domain-heavy Node library. `index.ts` is a barrel, not a complete public surface (most modules are path-imported). Runtime entries: `cli.ts` (`jarvis` → `dist/src/cli.js`), `dashboard/main.ts`; extra processes `phone-gateway-main.ts`, `task-verifier-main.ts`, `phone-memory-client-mcp.ts`.

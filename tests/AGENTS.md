@@ -2,7 +2,7 @@
 
 # tests/ — backend Vitest tree
 
-Score 4 (12 tracked files, 1 immediate subdirectory, 63,728/63,728 code bytes, 15 export declaration lines). Backend test profiles. Child guides cover unit tests, integration tests, and spawnable fixtures.
+Score 4 (12 tracked files, 4 immediate subdirectories, 63,728/63,728 code bytes, 15 export declaration lines). Backend test profiles. Child guides cover unit tests, integration tests, and spawnable fixtures.
 
 ## OVERVIEW
 Backend Vitest only. Dashboard React tests live in `dashboard/src`. Playwright specs live in `e2e/`.
