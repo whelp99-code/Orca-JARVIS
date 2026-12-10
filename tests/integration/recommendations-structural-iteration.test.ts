@@ -77,6 +77,7 @@ describe("Task 18 structural iteration 1", () => {
     directory = mkdtempSync(join(tmpdir(), "jarvis-transition-"));
     const db = new AuthorityDb(join(directory, "seed.sqlite"));
     try {
+      db.migrate();
       context = await persistTask18Context(db);
       await db.db.backup(join(directory, "fixture.sqlite"));
     } finally { db.close(); }
