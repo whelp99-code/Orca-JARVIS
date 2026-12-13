@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { JarvisError } from "../jarvis-error.js";
 import { readCandidateCredential } from "./candidate-reader-credential.js";
-import { crmCandidateMetadataSchema, MAIL_CANDIDATE_RECENT_LIMIT,
+import { crmCandidateMetadataSchema, crmReviewCardSchema, MAIL_CANDIDATE_RECENT_LIMIT,
   type NativeCrmCandidateRead } from "./mail-candidates-contract.js";
 import { priceHttpExchange, type PriceHttpExchange } from "./price-finance-production.js";
 import { PRODUCT_HUB_PROBE_BUDGET_MS } from "../product-hub-budget.js";
@@ -17,6 +17,9 @@ const countSchema = z.object({ workspaceId: z.uuid(), count: z.int().nonnegative
 const listSchema = countSchema.extend({ candidates: z.array(crmCandidateMetadataSchema) }).strict()
   .refine(value => value.count === value.candidates.length
     && new Set(value.candidates.map(row => row.id)).size === value.count);
+const reviewCardsSchema = countSchema.extend({ cards: z.array(crmReviewCardSchema) }).strict()
+  .refine(value => value.count === value.cards.length
+    && new Set(value.cards.map(row => row.candidateId)).size === value.count);
 export type CrmCandidateReaderSettings = z.infer<typeof settingsSchema>;
 export type CrmCandidateReader = Readonly<{
   workspace_id: string;
@@ -57,10 +60,29 @@ export function createCrmCandidateReader(
         throw new JarvisError("CRM_CANDIDATE_SCOPE_DENIED");
       }
       if (candidates.data.count !== counted.data.count) throw new JarvisError("CRM_CANDIDATE_SNAPSHOT_CHANGED");
+      let review_cards: NativeCrmCandidateRead["review_cards"];
+      try {
+        const cardsResp = await exchange({
+          method: "GET",
+          url: new URL("/api/cwos/v2/mail-candidates/review-cards", config.base_url),
+          headers, signal, timeoutMs: PRODUCT_HUB_PROBE_BUDGET_MS,
+        });
+        if (cardsResp.status === 200) {
+          const parsedCards = reviewCardsSchema.safeParse(JSON.parse(cardsResp.body));
+          if (parsedCards.success && parsedCards.data.workspaceId === config.workspace_id) {
+            review_cards = [...parsedCards.data.cards]
+              .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+              .slice(0, MAIL_CANDIDATE_RECENT_LIMIT);
+          }
+        }
+      } catch {
+        // Older CRM candidate-reader builds do not serve /review-cards; fall back cleanly.
+      }
       return {
         state: "read", workspace_id: config.workspace_id, candidate_count: candidates.data.count,
         recent: [...candidates.data.candidates].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
           .slice(0, MAIL_CANDIDATE_RECENT_LIMIT),
+        ...(review_cards !== undefined ? { review_cards } : {}),
       };
     },
   };
