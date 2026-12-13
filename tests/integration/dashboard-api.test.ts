@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { request } from "undici";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { AuthorityDb, LiveSupervisor } from "../../src/index.js";
 import { createDashboardServer } from "../../src/dashboard/server.js";
 import type { DashboardServer } from "../../src/dashboard/server.js";
@@ -67,6 +67,27 @@ describe("dashboard HTTP overview walking skeleton", () => {
       rmSync(root, { recursive: true, force: true });
     }
     
+  });
+
+  it("reports the published manifest's source commit when the release SHA environment variable is unset", async () => {
+    const db = await migratedDb();
+    const root = mkdtempSync(join(tmpdir(), "jarvis-dashboard-release-"));
+    temporaryDirectories.add(root);
+    const commit = "a".repeat(40);
+    writeFileSync(join(root, "release.manifest.json"), JSON.stringify({ source: { commit } }));
+    const server = createDashboardServer({ db, staticRoot: root, host: "127.0.0.1", port: 0 });
+    vi.stubEnv("JARVIS_RELEASE_SHA", undefined);
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
+    try {
+      const response = await request(`${serverOrigin(server)}/api/v1/health`);
+      expect(response.statusCode).toBe(200);
+      expect(parseJson(await response.body.text())).toMatchObject({ release_sha: commit });
+    } finally {
+      cwd.mockRestore();
+      vi.unstubAllEnvs();
+      server.close();
+      db.close();
+    }
   });
 
   it("shows an unobserved registration as a risk with zero live agents without mutating the database", async () => {

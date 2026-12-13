@@ -231,11 +231,15 @@ function readOptionalReleaseSha(): string | null {
   if (fromEnv && /^[a-f0-9]{7,64}$/i.test(fromEnv)) return fromEnv;
   try {
     const manifestPath = resolve(process.cwd(), "release.manifest.json");
-    const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as { source_commit?: unknown; commit?: unknown; release_sha?: unknown };
-    const sha = typeof parsed.source_commit === "string" ? parsed.source_commit
-      : typeof parsed.release_sha === "string" ? parsed.release_sha
-        : typeof parsed.commit === "string" ? parsed.commit : null;
-    if (sha && /^[a-f0-9]{7,64}$/i.test(sha.trim())) return sha.trim();
+    const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      source?: { commit?: unknown };
+      source_commit?: unknown;
+      commit?: unknown;
+      release_sha?: unknown;
+    };
+    for (const sha of [parsed.source?.commit, parsed.source_commit, parsed.release_sha, parsed.commit]) {
+      if (typeof sha === "string" && /^[a-f0-9]{7,64}$/i.test(sha.trim())) return sha.trim();
+    }
   } catch { /* optional manifest absent */ }
   return null;
 }

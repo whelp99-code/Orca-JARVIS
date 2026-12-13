@@ -6,6 +6,8 @@ import { crmCandidateMetadataSchema, crmReviewCardSchema, MAIL_CANDIDATE_RECENT_
 import { priceHttpExchange, type PriceHttpExchange } from "./price-finance-production.js";
 import { PRODUCT_HUB_PROBE_BUDGET_MS } from "../product-hub-budget.js";
 
+const REVIEW_CARDS_TIMEOUT_MS = 1_000;
+
 const settingsSchema = z.object({
   base_url: z.url(), key_file: z.string().min(1), workspace_id: z.uuid(), principal: z.string().min(1).max(256),
 }).strict().refine(value => {
@@ -36,10 +38,30 @@ export function createCrmCandidateReader(
   if (!/^[\x21-\x7e]{16,8192}$/.test(key)) throw new JarvisError("CANDIDATE_READER_CREDENTIAL_INVALID");
   const headers = { accept: "application/json", "x-api-key": key, "x-workspace-id": config.workspace_id,
     "x-principal-id": config.principal, "x-principal-kind": "service" };
+  async function readReviewCards(signal: AbortSignal): Promise<NativeCrmCandidateRead["review_cards"]> {
+    try {
+      const response = await exchange({
+        method: "GET",
+        url: new URL("/api/cwos/v2/mail-candidates/review-cards", config.base_url),
+        headers, signal, timeoutMs: REVIEW_CARDS_TIMEOUT_MS,
+      });
+      if (response.status !== 200) return undefined;
+      const parsedCards = reviewCardsSchema.safeParse(JSON.parse(response.body));
+      if (!parsedCards.success || parsedCards.data.workspaceId !== config.workspace_id) return undefined;
+      return [...parsedCards.data.cards]
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+        .slice(0, MAIL_CANDIDATE_RECENT_LIMIT);
+    } catch {
+      return undefined;
+    }
+  }
+
   return {
     workspace_id: config.workspace_id,
     async read(signal) {
       signal.throwIfAborted();
+      // Start enrichment alongside the required reads so it cannot extend their deadline.
+      const reviewCards = readReviewCards(signal);
       const [list, total] = await Promise.all([
         exchange({ method: "GET", url: new URL("/api/cwos/v2/mail-candidates", config.base_url), headers, signal, timeoutMs: PRODUCT_HUB_PROBE_BUDGET_MS }),
         exchange({ method: "GET", url: new URL("/api/cwos/v2/mail-candidates/count", config.base_url), headers, signal, timeoutMs: PRODUCT_HUB_PROBE_BUDGET_MS }),
@@ -60,24 +82,8 @@ export function createCrmCandidateReader(
         throw new JarvisError("CRM_CANDIDATE_SCOPE_DENIED");
       }
       if (candidates.data.count !== counted.data.count) throw new JarvisError("CRM_CANDIDATE_SNAPSHOT_CHANGED");
-      let review_cards: NativeCrmCandidateRead["review_cards"];
-      try {
-        const cardsResp = await exchange({
-          method: "GET",
-          url: new URL("/api/cwos/v2/mail-candidates/review-cards", config.base_url),
-          headers, signal, timeoutMs: PRODUCT_HUB_PROBE_BUDGET_MS,
-        });
-        if (cardsResp.status === 200) {
-          const parsedCards = reviewCardsSchema.safeParse(JSON.parse(cardsResp.body));
-          if (parsedCards.success && parsedCards.data.workspaceId === config.workspace_id) {
-            review_cards = [...parsedCards.data.cards]
-              .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-              .slice(0, MAIL_CANDIDATE_RECENT_LIMIT);
-          }
-        }
-      } catch {
-        // Older CRM candidate-reader builds do not serve /review-cards; fall back cleanly.
-      }
+      const review_cards = await reviewCards;
+      signal.throwIfAborted();
       return {
         state: "read", workspace_id: config.workspace_id, candidate_count: candidates.data.count,
         recent: [...candidates.data.candidates].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PRODUCT_HUB_PROBE_BUDGET_MS } from "../../src/product-hub-budget.js";
 import { createCrmCandidateReader } from "../../src/integration/crm-candidate-reader.js";
 import { createPriceFinanceRuntime, type PriceHttpExchange } from "../../src/integration/price-finance-production.js";
 
@@ -12,14 +13,14 @@ afterEach(() => {
 });
 
 describe("Core5 acceptance fixes in Orca-JARVIS (G-02, G-07)", () => {
-  it("G-02: CRM candidate reader surfaces read-only review_cards when CRM exposes /review-cards", async () => {
+  it.each(["available", "timeout"])("G-02: preserves CRM metadata when review cards are %s", async (cards) => {
     const root = mkdtempSync(join(tmpdir(), "jarvis-g02-"));
     roots.push(root);
     const keyFile = join(root, "crm.key");
     writeFileSync(keyFile, "synth-crm-reader-key-0123456789abcdef", { mode: 0o600 });
     const ws = "11111111-2222-4333-8444-555555555555";
     const candId = `mail-candidate-${"a".repeat(64)}`;
-    const exchange: PriceHttpExchange = async (input) => {
+    const exchange = vi.fn<PriceHttpExchange>(async (input) => {
       if (input.url.pathname === "/api/cwos/v2/mail-candidates/count") {
         return { status: 200, body: JSON.stringify({ workspaceId: ws, count: 1 }) };
       }
@@ -33,6 +34,7 @@ describe("Core5 acceptance fixes in Orca-JARVIS (G-02, G-07)", () => {
         };
       }
       if (input.url.pathname === "/api/cwos/v2/mail-candidates/review-cards") {
+        if (cards === "timeout") throw new DOMException("Review cards timed out", "TimeoutError");
         return {
           status: 200,
           body: JSON.stringify({
@@ -47,7 +49,7 @@ describe("Core5 acceptance fixes in Orca-JARVIS (G-02, G-07)", () => {
         };
       }
       return { status: 404, body: "{}" };
-    };
+    });
     const reader = createCrmCandidateReader({
       base_url: "http://127.0.0.1:4316",
       key_file: keyFile,
@@ -56,6 +58,13 @@ describe("Core5 acceptance fixes in Orca-JARVIS (G-02, G-07)", () => {
     }, exchange);
     const result = await reader.read(new AbortController().signal);
     expect(result.candidate_count).toBe(1);
+    const enrichment = exchange.mock.calls.find(([input]) => input.url.pathname.endsWith("/review-cards"))?.[0];
+    expect(enrichment?.timeoutMs).toBeLessThan(PRODUCT_HUB_PROBE_BUDGET_MS);
+    expect(result.recent[0]?.id).toBe(candId);
+    if (cards === "timeout") {
+      expect(result).not.toHaveProperty("review_cards");
+      return;
+    }
     expect(result.review_cards).toHaveLength(1);
     expect(result.review_cards?.[0]?.engagementId).toBe("eng-blro-synth-s1");
     expect(result.review_cards?.[0]?.approvalStatus).toBe("NOT_APPROVED");
