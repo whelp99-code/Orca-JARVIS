@@ -8,8 +8,20 @@ import { NativeFinanceReader, type NativeFinanceReadTransport } from "./native-f
 import { priceCompanyBindingSourceSchema, type PriceCompanyBindingReceipt } from "./price-finance-contract.js";
 
 const ORIGIN = "http://127.0.0.1:4382";
+function isAllowedPriceOrigin(value: string): boolean {
+  if (value === ORIGIN) return true;
+  if (process.env.JARVIS_ALLOW_ISOLATED_PRICE_LOOPBACK !== "1") return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" && parsed.hostname === "127.0.0.1"
+      && parsed.pathname === "/" && parsed.username === "" && parsed.password === ""
+      && parsed.search === "" && parsed.hash === "" && parsed.origin === value;
+  } catch {
+    return false;
+  }
+}
 const credentialSchema = z.object({
-  origin: z.literal(ORIGIN),
+  origin: z.string().refine(isAllowedPriceOrigin),
   company_id: z.string().regex(/^company_[a-f0-9]{32}$/),
   username: z.string().min(1),
   password: z.string().min(1),
@@ -92,12 +104,13 @@ export function createPriceFinanceRuntime(
   let credential: z.infer<typeof credentialSchema>;
   try { credential = readCredential(credentialPath); }
   catch { throw new JarvisError("PRICE_READ_CREDENTIAL_INVALID"); }
+  const targetOrigin = credential.origin;
   const fence = randomUUID();
   let closed = false;
   let session: Promise<Readonly<{ cookie: string; csrf: string }>> | undefined;
   async function authenticate() {
     const response = await exchange({
-      method: "POST", url: new URL("/api/login", ORIGIN),
+      method: "POST", url: new URL("/api/login", targetOrigin),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ username: credential.username, password: credential.password }),
     });
@@ -109,7 +122,7 @@ export function createPriceFinanceRuntime(
       || identity.data.companies[0]?.id !== credential.company_id) {
       const csrf = z.object({ csrf: z.string().min(1) }).safeParse(value);
       if (response.status === 200 && response.cookie !== undefined && csrf.success) {
-        await exchange({ method: "POST", url: new URL("/api/logout", ORIGIN),
+        await exchange({ method: "POST", url: new URL("/api/logout", targetOrigin),
           headers: { cookie: response.cookie, "x-csrf-token": csrf.data.csrf, "content-type": "application/json" }, body: "{}" });
       }
       throw new JarvisError("PRICE_READ_IDENTITY_REFUSED");
@@ -128,9 +141,9 @@ export function createPriceFinanceRuntime(
       session ??= authenticate();
       const own = await session;
       if (closed) throw new JarvisError("CORE5_NATIVE_READ_FENCE_CHANGED");
-      const url = new URL(input.path, ORIGIN);
+      const url = new URL(input.path, targetOrigin);
       for (const [key, value] of Object.entries(input.query)) url.searchParams.set(key, value);
-      if (url.origin !== ORIGIN || !allowed.includes(url.pathname)) throw new JarvisError("CORE5_NATIVE_READ_SCOPE_DENIED");
+      if (url.origin !== targetOrigin || !allowed.includes(url.pathname)) throw new JarvisError("CORE5_NATIVE_READ_SCOPE_DENIED");
       const response = await exchange({ method: "GET", url, headers: { cookie: own.cookie, accept: "application/json" } });
       return { status: response.status, body: response.body };
     },
@@ -145,7 +158,7 @@ export function createPriceFinanceRuntime(
       if (closed) throw new JarvisError("CORE5_NATIVE_READ_FENCE_CHANGED");
       // Identity metadata is separate from the three frozen finance.read views.
       const response = await exchange({
-        method: "GET", url: new URL(`/api/companies/${credential.company_id}/crm-company-binding`, ORIGIN),
+        method: "GET", url: new URL(`/api/companies/${credential.company_id}/crm-company-binding`, targetOrigin),
         headers: { cookie: own.cookie, accept: "application/json" },
       });
       if (closed) throw new JarvisError("CORE5_NATIVE_READ_FENCE_CHANGED");
@@ -176,7 +189,7 @@ export function createPriceFinanceRuntime(
       try { own = await session; }
       catch { return; } // A refused login created no usable session to revoke.
       const response = await exchange({
-        method: "POST", url: new URL("/api/logout", ORIGIN),
+        method: "POST", url: new URL("/api/logout", targetOrigin),
         headers: { cookie: own.cookie, "x-csrf-token": own.csrf, "content-type": "application/json" }, body: "{}",
       });
       if (response.status !== 200) throw new JarvisError("PRICE_READ_LOGOUT_REFUSED");

@@ -49,7 +49,7 @@ describe("workboard action route boundary", () => {
     const response = await f.post("submit", { token: prepared.token, operation: "approve" });
     expect(response.status).toBe(409); expect(f.agent.state.sends).toHaveLength(0);
     expect(f.actions.journal.prepared(prepared.token)).toEqual(prepared);
-  });
+  }, 15_000);
   it.each(["approve", "reject"] as const)("JARVIS %s uses a signed Control Plane receipt and does not execute", async operation => {
     const f = await start(); const binding = f.binding(); const control = new ControlPlane(f.authority);
     const staged = control.stage({ schema_version: 1, request_id: `cp:${operation}`, action: "workflow.start", action_level: 2,

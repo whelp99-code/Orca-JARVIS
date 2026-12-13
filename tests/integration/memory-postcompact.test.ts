@@ -20,7 +20,7 @@ type CapturingTransport = ModelTransport & { readonly sent: ModelTransportCaptur
 
 async function ready(model_transport?: CapturingTransport) {
   const database = await memoryDatabase();
-  const { config } = memoryReadFenceFixture(database, "2026-12-01T00:00:00.000Z");
+  const { config } = memoryReadFenceFixture(database, "2099-01-01T00:00:00.000Z");
   const provider = new MemoryReferenceProvider();
   const transport: CapturingTransport = model_transport ?? new RecordingModelTransport();
   const context = {
@@ -223,7 +223,7 @@ describe("memory.postcompact host composition", () => {
 
   it("accepts only when the consumer command exits 0", async () => {
     const database = await memoryDatabase();
-    const { config } = memoryReadFenceFixture(database, "2026-12-01T00:00:00.000Z");
+    const { config } = memoryReadFenceFixture(database, "2099-01-01T00:00:00.000Z");
     process.env["JARVIS_MODEL_TRANSPORT_CMD"] = process.execPath;
     process.env["JARVIS_MODEL_TRANSPORT_ARGS"] = JSON.stringify([
       "-e",

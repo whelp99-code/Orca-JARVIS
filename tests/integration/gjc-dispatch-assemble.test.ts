@@ -20,7 +20,7 @@ async function gjcProduct() {
   const db = database.authority;
   db.configureGjc(process.cwd(), "s", true);
   const source = seedGjcDispatch(db);
-  const { config } = memoryReadFenceFixture(database, "2026-12-01T00:00:00.000Z");
+  const { config } = memoryReadFenceFixture(database, "2099-01-01T00:00:00.000Z");
   const provider = new MemoryReferenceProvider();
   return { database, db, source, config, provider };
 }

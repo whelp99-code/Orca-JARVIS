@@ -30,6 +30,62 @@ const PRODUCER_OUTPUTS: Readonly<Record<string, unknown>> = {
 function producerTools(): Array<Record<string, unknown>> { return canonicalTools().map(tool => ({ ...tool, description: "bounded metadata", outputSchema: structuredClone(PRODUCER_OUTPUTS[String(tool.name)]) })); }
 
 describe("frozen Second Brain boundary", () => {
+  const capturedRememberRequestId = {
+    anyOf: [{ type: "string" }, { type: "null" }], default: null, title: "Request Id",
+  };
+  function rememberTools(): Array<Record<string, unknown>> { return canonicalTools(); }
+
+  it("accepts the captured optional nullable-string remember request_id", () => {
+    const tools = rememberTools();
+    const remember = tools.find(tool => tool.name === "sb_remember");
+    if (!isRecord(remember) || !isRecord(remember.inputSchema) || !isRecord(remember.inputSchema.properties)) {
+      expect.fail("sb_remember input schema");
+    }
+    remember.inputSchema.properties.request_id = structuredClone(capturedRememberRequestId);
+    expect(normalizeSecondBrainToolSchemas(tools, contract)).toBe(true);
+  });
+
+  it("rejects remember request_id of the wrong type", () => {
+    const tools = rememberTools();
+    const remember = tools.find(tool => tool.name === "sb_remember");
+    if (!isRecord(remember) || !isRecord(remember.inputSchema) || !isRecord(remember.inputSchema.properties)) {
+      expect.fail("sb_remember input schema");
+    }
+    remember.inputSchema.properties.request_id = { type: "integer" };
+    expect(normalizeSecondBrainToolSchemas(tools, contract)).toBe(false);
+  });
+
+  it("rejects request_id on a tool other than sb_remember", () => {
+    const tools = rememberTools();
+    const search = tools.find(tool => tool.name === "sb_search");
+    if (!isRecord(search) || !isRecord(search.inputSchema) || !isRecord(search.inputSchema.properties)) {
+      expect.fail("sb_search input schema");
+    }
+    search.inputSchema.properties.request_id = structuredClone(capturedRememberRequestId);
+    expect(normalizeSecondBrainToolSchemas(tools, contract)).toBe(false);
+  });
+
+  it("rejects an unrecognized optional remember field", () => {
+    const tools = rememberTools();
+    const remember = tools.find(tool => tool.name === "sb_remember");
+    if (!isRecord(remember) || !isRecord(remember.inputSchema) || !isRecord(remember.inputSchema.properties)) {
+      expect.fail("sb_remember input schema");
+    }
+    remember.inputSchema.properties.note = { type: "string" };
+    expect(normalizeSecondBrainToolSchemas(tools, contract)).toBe(false);
+  });
+
+  it("rejects extra required remember request_id while retaining content required", () => {
+    const tools = rememberTools();
+    const remember = tools.find(tool => tool.name === "sb_remember");
+    if (!isRecord(remember) || !isRecord(remember.inputSchema) || !isRecord(remember.inputSchema.properties)) {
+      expect.fail("sb_remember input schema");
+    }
+    remember.inputSchema.properties.request_id = structuredClone(capturedRememberRequestId);
+    remember.inputSchema.required = ["content", "request_id"];
+    expect(normalizeSecondBrainToolSchemas(tools, contract)).toBe(false);
+  });
+
   it("accepts only enumerated producer schema syntax and rejects authority drift", () => {
     const titled = canonicalTools(); if (isRecord(titled[0]?.inputSchema)) titled[0].inputSchema.title = "KnownModel"; expect(normalizeSecondBrainToolSchemas(titled, contract)).toBe(true);
     const mutations: Array<(tools: Array<Record<string, unknown>>) => void> = [

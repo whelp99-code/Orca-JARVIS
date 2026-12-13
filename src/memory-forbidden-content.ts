@@ -56,10 +56,12 @@ export function countForbiddenContentMatches(
   for (const length of lengths) {
     if (value.byteLength < length) continue;
     const candidates = identities.filter(identity => identity.window_bytes === length);
-    const byRollingHash = new Map<string, readonly ForbiddenContentIdentity[]>();
+    const byRollingHash = new Map<number, Map<number, readonly ForbiddenContentIdentity[]>>();
     for (const identity of candidates) {
-      const key = `${identity.rolling_hash_a}:${identity.rolling_hash_b}`;
-      byRollingHash.set(key, [...(byRollingHash.get(key) ?? []), identity]);
+      const bySecondHash = byRollingHash.get(identity.rolling_hash_a) ?? new Map();
+      bySecondHash.set(identity.rolling_hash_b,
+        [...(bySecondHash.get(identity.rolling_hash_b) ?? []), identity]);
+      byRollingHash.set(identity.rolling_hash_a, bySecondHash);
     }
     scanWindows(value, { length, candidates: byRollingHash }, matched);
   }
@@ -92,7 +94,8 @@ function scanWindows(
   value: Buffer,
   window: {
     readonly length: number;
-    readonly candidates: ReadonlyMap<string, readonly ForbiddenContentIdentity[]>;
+    readonly candidates: ReadonlyMap<number,
+      ReadonlyMap<number, readonly ForbiddenContentIdentity[]>>;
   },
   matched: Set<string>,
 ): void {
@@ -100,7 +103,7 @@ function scanWindows(
   const powerB = power(ROLLING_BASE_B, window.length - 1);
   let observed = rollingHash(value.subarray(0, window.length));
   for (let offset = 0; offset <= value.byteLength - window.length; offset += 1) {
-    const possible = window.candidates.get(`${observed.a}:${observed.b}`) ?? [];
+    const possible = window.candidates.get(observed.a)?.get(observed.b) ?? [];
     if (possible.length > 0) {
       const digest = sha(value.subarray(offset, offset + window.length));
       for (const identity of possible) {

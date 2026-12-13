@@ -1,4 +1,6 @@
 import type { WorkboardActions } from "../workboard/actions.js";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { CapabilityProbe } from "../capabilities.js";
 import type { AuthorityDb } from "../db.js";
@@ -224,6 +226,24 @@ function writeApiError(
   });
 }
 
+function readOptionalReleaseSha(): string | null {
+  const fromEnv = process.env.JARVIS_RELEASE_SHA?.trim();
+  if (fromEnv && /^[a-f0-9]{7,64}$/i.test(fromEnv)) return fromEnv;
+  try {
+    const manifestPath = resolve(process.cwd(), "release.manifest.json");
+    const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      source?: { commit?: unknown };
+      source_commit?: unknown;
+      commit?: unknown;
+      release_sha?: unknown;
+    };
+    for (const sha of [parsed.source?.commit, parsed.source_commit, parsed.release_sha, parsed.commit]) {
+      if (typeof sha === "string" && /^[a-f0-9]{7,64}$/i.test(sha.trim())) return sha.trim();
+    }
+  } catch { /* optional manifest absent */ }
+  return null;
+}
+
 async function writeHealth(
   db: AuthorityDb,
   response: ServerResponse,
@@ -244,6 +264,7 @@ async function writeHealth(
     }
     throw error;
   }
+  const releaseSha = readOptionalReleaseSha();
   writeDashboardJson(response, {
     status: 200,
     body: {
@@ -251,6 +272,7 @@ async function writeHealth(
       status: "ok",
       authority: "ready",
       generated_at: Number.isFinite(now.getTime()) ? now.toISOString() : null,
+      ...(releaseSha ? { release_sha: releaseSha } : {}),
       second_brain: await buildSecondBrainReadiness(secondBrainProbe, now),
     },
     requestId,

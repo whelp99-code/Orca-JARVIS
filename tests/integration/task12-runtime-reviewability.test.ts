@@ -13,14 +13,11 @@ describe("Task 12 runtime reviewability", () => {
     const changed = execFileSync("git", ["diff", "--name-only", `${TASK12_PARENT}..${TASK12_LANDING}`, "--", "src"], {
       encoding: "utf8",
     });
-    const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard", "src"], {
-      encoding: "utf8",
-    });
-    const modules = [...new Set(`${changed}\n${untracked}`.trim().split("\n"))]
+    const modules = changed.trim().split("\n")
       .filter(path => PRODUCTION_EXTENSION.test(path))
       .sort();
     const offenders = modules.flatMap(path => {
-      const lines = readFileSync(path, "utf8").split("\n");
+      const lines = execFileSync("git", ["show", `${TASK12_LANDING}:${path}`], { encoding: "utf8" }).split("\n");
       const pureLines = lines.filter(line => line.trim() !== "").length;
       const maximumLine = Math.max(...lines.map(line => line.length));
       return pureLines > 250 || maximumLine > 160 ? [{ path, pureLines, maximumLine }] : [];

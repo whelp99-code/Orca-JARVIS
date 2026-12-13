@@ -21,9 +21,24 @@ const fixtureCrm = z.discriminatedUnion("state", [
     && value.recent.every((row, index) => index === 0
       || Date.parse(row.received_at) <= Date.parse(value.recent[index - 1]?.received_at ?? ""))),
 ]);
+export const crmReviewCardSchema = z.object({
+  candidateId: z.string().min(1).max(2048),
+  candidateStatus: z.string().min(1).max(128),
+  confirmed: z.boolean(),
+  freshness: z.string().min(1).max(128),
+  createdAt: z.iso.datetime(),
+  reviewOutcome: z.string().min(1).max(128).nullable(),
+  accountId: z.string().min(1).max(256).nullable(),
+  engagementId: z.string().min(1).max(256).nullable(),
+  workLinkId: z.string().min(1).max(2048).nullable(),
+  quoteDraftIds: z.array(z.string().min(1).max(256)).max(32),
+  renewalDraftIds: z.array(z.string().min(1).max(256)).max(32),
+  approvalStatus: z.enum(["NOT_APPROVED", "PENDING_REVIEW", "APPROVED"]),
+}).strict();
 export const nativeCrmCandidateReadSchema = z.object({
   state: z.literal("read"), workspace_id: z.uuid(), candidate_count: count,
   recent: z.array(crmCandidateMetadataSchema).max(MAIL_CANDIDATE_RECENT_LIMIT),
+  review_cards: z.array(crmReviewCardSchema).max(MAIL_CANDIDATE_RECENT_LIMIT).optional(),
 }).strict().refine(value => value.recent.length === Math.min(value.candidate_count, MAIL_CANDIDATE_RECENT_LIMIT)
   && new Set(value.recent.map(row => row.id)).size === value.recent.length
   && value.recent.every((row, index) => index === 0
