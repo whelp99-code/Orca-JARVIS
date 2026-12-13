@@ -20,6 +20,11 @@ let server: Server;
 let origin: string;
 let keyPath: string;
 let mode = "read";
+const expectedCalls = [
+  "GET /api/cwos/v2/mail-candidates",
+  "GET /api/cwos/v2/mail-candidates/count",
+  "GET /api/cwos/v2/mail-candidates/review-cards",
+];
 const calls: string[] = [];
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "crm-candidate-reader-"));
@@ -34,6 +39,10 @@ beforeAll(async () => {
       return;
     }
     response.setHeader("content-type", "application/json");
+    if (request.url?.endsWith("/review-cards")) {
+      response.writeHead(404).end();
+      return;
+    }
     if (mode === "denied") { response.writeHead(403).end('{"subject":"private","error":"denied"}'); return; }
     if (mode === "invalid-json") { response.end("{broken"); return; }
     const workspaceId = mode === "foreign" ? "75c2b088-e5aa-4396-9e9e-6dfd77e50048" : workspace;
@@ -60,11 +69,12 @@ function reader() {
   return createCrmCandidateReader({ base_url: origin, key_file: keyPath, workspace_id: workspace, principal: "unit-reader" });
 }
 describe("native CRM candidate reader", () => {
-  it("uses only bound list/count GET and projects the latest five allowed fields", async () => {
+  it("uses only bound GET requests and projects candidate metadata when review cards are unavailable", async () => {
     const value = await reader().read(new AbortController().signal);
     expect(value.candidate_count).toBe(7);
     expect(value.recent.map(row => row.id)).toEqual(["candidate-6", "candidate-5", "candidate-4", "candidate-3", "candidate-2"]);
-    expect(calls.sort()).toEqual(["GET /api/cwos/v2/mail-candidates", "GET /api/cwos/v2/mail-candidates/count"]);
+    expect(calls.sort()).toEqual(expectedCalls);
+    expect(value).not.toHaveProperty("review_cards");
     expect(Object.keys(value.recent[0] ?? {}).sort()).toEqual(["confirmed", "createdAt", "freshness", "id", "status"]);
     expect(JSON.stringify(value)).not.toContain(key);
   });
@@ -83,7 +93,7 @@ describe("native CRM candidate reader", () => {
   ])("refuses %s without leaking or retrying", async (failure, code) => {
     mode = failure;
     await expect(reader().read(new AbortController().signal)).rejects.toMatchObject({ code, message: code });
-    expect(calls).toHaveLength(2);
+    expect(calls.sort()).toEqual(expectedCalls);
   });
   it("rejects non-loopback origin and unsafe credential modes before any native call", () => {
     expect(() => createCrmCandidateReader({ base_url: "https://foreign.invalid", key_file: keyPath,
@@ -105,9 +115,10 @@ describe("native CRM candidate reader", () => {
   });
   it("binds the candidate exchange inside the gateway budget", async () => {
     const signal = new AbortController().signal;
-    const seen: Array<{ timeoutMs?: number; signal?: AbortSignal }> = [];
+    const seen: Array<{ path: string; timeoutMs?: number; signal?: AbortSignal }> = [];
     const exchange = async (input: { timeoutMs?: number; signal?: AbortSignal; url: URL }) => {
-      seen.push({ timeoutMs: input.timeoutMs, signal: input.signal });
+      seen.push({ path: input.url.pathname, timeoutMs: input.timeoutMs, signal: input.signal });
+      if (input.url.pathname.endsWith("/review-cards")) return { status: 404, body: "" };
       const count = input.url.pathname.endsWith("/count");
       return { status: 200, body: JSON.stringify(count
         ? { workspaceId: workspace, count: 0 }
@@ -116,8 +127,11 @@ describe("native CRM candidate reader", () => {
     await createCrmCandidateReader({
       base_url: origin, key_file: keyPath, workspace_id: workspace, principal: "unit-reader",
     }, exchange).read(signal);
-    expect(seen).toHaveLength(2);
-    expect(seen.every(item => item.signal === signal && item.timeoutMs === PRODUCT_HUB_PROBE_BUDGET_MS)).toBe(true);
+    expect(seen.sort((left, right) => left.path.localeCompare(right.path))).toEqual(expectedCalls.map(call => ({
+      path: call.slice("GET ".length),
+      timeoutMs: call.endsWith("/review-cards") ? 1_000 : PRODUCT_HUB_PROBE_BUDGET_MS,
+      signal,
+    })));
     expect(PRODUCT_HUB_PROBE_BUDGET_MS).toBeLessThan(PHONE_GATEWAY_LIMITS.totalTimeoutMs);
     expect(PRODUCT_HUB_PROBE_BUDGET_MS).toBeLessThan(PRICE_HTTP_TIMEOUT_MS);
   });

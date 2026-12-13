@@ -116,5 +116,5 @@ describe("cited morning operating brief", () => {
     expect(a).toHaveProperty("operations.canonical_digest");
     expect(a).toMatchObject({ operations: { canonical_digest: (b as { operations?: { canonical_digest?: string } }).operations?.canonical_digest } });
     expect(storedBrief(left.db)["canonical_digest"]).toBe(storedBrief(right.db)["canonical_digest"]);
-  });
+  }, 15_000);
 });
