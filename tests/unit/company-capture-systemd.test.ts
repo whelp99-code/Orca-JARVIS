@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const phases = [
-  { phase: "am", clock: "*-*-* 09:05:00 Asia/Seoul" },
-  { phase: "pm", clock: "*-*-* 18:05:00 Asia/Seoul" },
+  { phase: "am", clock: "*-*-* 09:45:00 Asia/Seoul" },
+  { phase: "pm", clock: "*-*-* 18:45:00 Asia/Seoul" },
 ] as const;
 
 describe("company-map capture timers", () => {
