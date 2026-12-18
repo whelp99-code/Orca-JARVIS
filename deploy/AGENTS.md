@@ -16,6 +16,8 @@ User-manager units for the Linux authority host. Paths are absolute, not rendere
 | `jm-jarvis-phone-gateway-serve.json` | Tailscale serve HTTPS 8444; `funnel: false`; tailnet-only |
 | `jm-jarvis-morning.timer` | `07:15:00 Asia/Seoul`; candidate, operator activation required |
 | `jm-jarvis-evening.timer` | `21:30:00 Asia/Seoul` plus evening PEM; candidate |
+| `jm-jarvis-company-capture-am.timer` | `09:05:00 Asia/Seoul`; `workboard capture-company-observation am`; candidate |
+| `jm-jarvis-company-capture-pm.timer` | `18:05:00 Asia/Seoul`; `workboard capture-company-observation pm`; candidate |
 | `jm-jarvis-backup.timer` | `personal-os-backup-cli.js --production` every 15 minutes |
 | `jm-jarvis-portfolio-*.timer` | collector spool via `orca-ide`; ingest is a separate authority-cwd unit |
 | `jm-second-brain-*.timer` / `.path` | sibling state tree; refresh entrypoint comes from an env file |
