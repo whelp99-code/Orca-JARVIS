@@ -1,8 +1,8 @@
 [Unit]
-Description=JM JARVIS company-map PM capture at 18:05 Asia/Seoul (candidate)
+Description=JM JARVIS company-map PM capture at 18:45 Asia/Seoul (candidate)
 
 [Timer]
-OnCalendar=*-*-* 18:05:00 Asia/Seoul
+OnCalendar=*-*-* 18:45:00 Asia/Seoul
 Persistent=true
 AccuracySec=1s
 RandomizedDelaySec=0

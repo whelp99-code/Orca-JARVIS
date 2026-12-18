@@ -1,5 +1,5 @@
 [Unit]
-Description=JM JARVIS company-map PM capture at 18:05 Asia/Seoul (candidate)
+Description=JM JARVIS company-map PM capture at 18:45 Asia/Seoul (candidate)
 
 [Service]
 Type=oneshot
