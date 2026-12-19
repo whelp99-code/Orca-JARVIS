@@ -36,6 +36,14 @@ describe("CRM work projection", () => {
     expect(board.db.prepare("SELECT count(*) AS n FROM workboard_attention").get()).toEqual({ n: 0 });
   });
 
+  it("stops asking for attention when an item becomes plain work", () => {
+    const board = store();
+    projectCrmWork(board, at(1, [item("x-1", { kind: "commitment", stage: null })]));
+    projectCrmWork(board, at(2, [item("x-1")]));
+    expect(board.works()).toMatchObject([{ state: "running" }]);
+    expect(board.db.prepare("SELECT count(*) AS n FROM workboard_attention").get()).toEqual({ n: 0 });
+  });
+
   it("accepts the same snapshot twice but refuses an older one", () => {
     const board = store();
     projectCrmWork(board, at(1, []));

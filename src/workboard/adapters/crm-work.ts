@@ -76,7 +76,10 @@ export function projectCrmWork(store: WorkboardStore, snapshot: CrmWorkSnapshot)
       const reason = WAIT_REASON[item.kind];
       record(item.id, "open", summaryOf(item), item.sourceAt, reason !== null);
       const workId = workKey(sessionKey(CRM_WORK_SOURCE, item.id), item.id);
-      if (reason === null) continue;
+      if (reason === null) {
+        store.db.prepare("DELETE FROM workboard_attention WHERE work_id=?").run(workId);
+        continue;
+      }
       store.db.prepare(`INSERT INTO workboard_attention(
         work_id, sequence, last_progress_received_at, attempt_execution, action_delivery,
         wait_kind, wait_reason, wait_started_at, deadline_at, impact, decision_valid)
