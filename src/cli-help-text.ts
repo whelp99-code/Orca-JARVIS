@@ -14,6 +14,7 @@ export const CLI_HELP =
   + "open rows become owner-decision tasks, rows that left the snapshot are closed. "
   + "baseUrl defaults to https://jm-omachy.alpines-goldeye.ts.net:8451 (override JARVIS_MAIL_REPLY_GAP_BASE_URL). "
   + "The override is validated only on reply-gap use; replaying a snapshot reconciles current link origins while preserving original events and rollback evidence.\n"
+  + "workboard ingest-crm FILE --db PATH: replace the projected CRM work with a snapshot; open money and dated tasks ask for attention\n"
   + "portfolio collect --spool DIR --source local|jm-server --key-file PATH [--orca-bin|--gh-bin|--git-bin PATH]: "
   + "read the local host and write one signed envelope into the spool; opens no database\n"
   + "portfolio ingest --spool DIR --source local|jm-server --key-file PATH --db PATH: consume the spool once each "
