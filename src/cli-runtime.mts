@@ -30,6 +30,7 @@ import { CLI_HELP } from "./cli-help-text.js";
 import { tryExecuteDeploymentCommand } from "./cli-deployment-commands.js";
 import { tryExecutePortfolioCollectCommand } from "./cli-portfolio-collect.js";
 import { tryExecuteWorkboardCompany } from "./cli-workboard-company.js";
+import { tryExecuteWorkboardCrm } from "./cli-workboard-crm.js";
 import { tryExecuteWorkboardReplyGap } from "./cli-workboard-reply-gap.js";
 import { CLI_OPTIONS } from "./cli-option-table.js";
 import { executeCompanyCandidates } from "./cli-company-candidates.js";
@@ -208,6 +209,8 @@ export async function execute(args: string[], dependencies: CliDependencies = {}
     if (companyWorkboard !== undefined) return companyWorkboard;
     const replyGap = await tryExecuteWorkboardReplyGap(context);
     if (replyGap !== undefined) return replyGap;
+    const crmWork = await tryExecuteWorkboardCrm(context);
+    if (crmWork !== undefined) return crmWork;
     if (auditHistory) return { ok: true, command: "report.remote-audit", history: readRemoteAuditHistory(db.db, argument!) };
     if (routingShadow) return { ok: true, command: "report.routing-shadow",
       report: readTaskRoutingShadow(db, argument, fourth, shadowPolicies[0], shadowPolicies[1], performanceAt) };

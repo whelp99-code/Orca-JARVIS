@@ -1,0 +1,11 @@
+[Unit]
+Description=Ingest the CRM work snapshot hourly, before the 09:45 and 18:45 company-map captures
+
+[Timer]
+OnCalendar=*-*-* *:36:00 Asia/Seoul
+AccuracySec=1min
+Persistent=true
+Unit=jm-jarvis-crm-work-ingest.service
+
+[Install]
+WantedBy=timers.target
