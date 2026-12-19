@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { projectCrmWork, type CrmWorkItem } from "../../src/workboard/adapters/crm-work.js";
+import { PurposeStore } from "../../src/workboard/purpose-store.js";
 import { WorkboardStore } from "../../src/workboard/store.js";
 
 function store(): WorkboardStore {
   const board = new WorkboardStore(new Database(":memory:"));
+  board.db.exec(readFileSync(resolve("migrations/100_workboard_purpose.sql"), "utf8"));
   board.db.exec(readFileSync(resolve("migrations/101_workboard_attention.sql"), "utf8"));
   return board;
 }
@@ -34,6 +36,17 @@ describe("CRM work projection", () => {
     expect(projectCrmWork(board, at(2, [item("eng-1", { stage: "BILLING" })]))).toMatchObject({ opened: 0, closed: 1 });
     expect(summaries(board)).toEqual(["청구: 합성 고객 · 합성 업무"]);
     expect(board.db.prepare("SELECT count(*) AS n FROM workboard_attention").get()).toEqual({ n: 0 });
+  });
+
+  it("closes purpose-bound work and accepts subsequent snapshots", () => {
+    const board = store();
+    const purposes = new PurposeStore(board.db);
+    projectCrmWork(board, at(1, [receivable]));
+    purposes.bind(String(board.works()[0]!.work_id), "project", "Confirm payment", { kind: "owner", ref: "owner:1" }, "spec:1");
+    expect(projectCrmWork(board, at(2, []))).toMatchObject({ closed: 1 });
+    expect(board.works()).toEqual([]);
+    expect(board.db.prepare("SELECT work_id FROM workboard_purpose_bindings").all()).toEqual([]);
+    expect(projectCrmWork(board, at(3, []))).toMatchObject({ closed: 0 });
   });
 
   it("stops asking for attention when an item becomes plain work", () => {

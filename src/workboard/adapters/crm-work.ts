@@ -92,6 +92,7 @@ export function projectCrmWork(store: WorkboardStore, snapshot: CrmWorkSnapshot)
     for (const row of gone) {
       record(row.task_id, "close", row.summary, snapshot.observedAt, false);
       store.db.prepare("DELETE FROM workboard_attention WHERE work_id=?").run(row.work_id);
+      store.db.prepare("DELETE FROM workboard_purpose_bindings WHERE work_id=?").run(row.work_id);
       store.db.prepare("DELETE FROM workboard_works WHERE work_id=?").run(row.work_id);
     }
     store.db.prepare("INSERT OR IGNORE INTO workboard_sources(source_key) VALUES(?)").run(SOURCE_KEY);
