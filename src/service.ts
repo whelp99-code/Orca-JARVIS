@@ -1,3 +1,4 @@
+import Database from "better-sqlite3";
 import { performance } from "node:perf_hooks";
 import {
   readServiceHealth, requireNoFatalObservations, recordRuntimeHeartbeat,
@@ -245,7 +246,12 @@ export class GjcRuntimeService {
   async run(intervalMs = 10_000, stop: () => boolean = () => false, cycle: () => Promise<unknown> = () => this.cycle()): Promise<void> {
     if (!Number.isInteger(intervalMs) || intervalMs < 1) throw new JarvisError("GJC_INTERVAL_INVALID");
     while (!stop()) {
-      await cycle();
+      try {
+        await cycle();
+      } catch (error) {
+        if (!(error instanceof Database.SqliteError) || !/^SQLITE_(BUSY|LOCKED)(_|$)/.test(error.code)) throw error;
+        process.stderr.write(`service.run: ${error.code}, retrying next cycle in ${intervalMs}ms\n`);
+      }
       await new Promise((resolve) => setTimeout(resolve, intervalMs));
     }
   }
