@@ -56,7 +56,7 @@ try {
     profile,
     readyMarker,
     startupTimeoutMs: 15000,
-    timeoutMs: profile === "gui" ? 180000 : profile === "backend" ? 2_400_000 : 1200000,
+    timeoutMs: profile === "gui" ? 180000 : parallelShards ? 3_000_000 : profile === "backend" ? 2_400_000 : 1200000,
   };
 
   if (parallelShards) {
